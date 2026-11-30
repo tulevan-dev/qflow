@@ -2,7 +2,11 @@
 
 Hello chạy Flyway lúc khởi động và lưu lịch sử trong `public.flyway_schema_history` của `hello_db`. [V1 baseline](../../services/hello/src/main/resources/db/migration/V1__baseline.sql) tạo bảng `hello_metadata` và ghi dòng `service_name` với giá trị `hello-service`.
 
-Thêm thay đổi dưới dạng file SQL mới trong `services/hello/src/main/resources/db/migration/`, ví dụ `V2__add_example.sql`. Giữ nguyên các file đã được áp dụng để Flyway xác thực checksum trên các môi trường cũ. Identity sẽ có lịch sử migration riêng khi module được triển khai.
+Identity chạy [V1 baseline](../../services/identity/src/main/resources/db/migration/V1__identity_baseline.sql) trên `identity_db` bằng `identity_app` và lưu lịch sử Flyway riêng.
+
+Test migration của Identity khởi tạo PostgreSQL 16 bằng Testcontainers. Cần Docker đang chạy khi kiểm tra Maven.
+
+Thêm thay đổi dưới dạng file SQL mới trong `src/main/resources/db/migration/` của module sở hữu, ví dụ `V2__add_example.sql`. Giữ nguyên các file đã được áp dụng để Flyway xác thực checksum trên các môi trường cũ.
 
 Sau khi khởi động stack theo [hướng dẫn local](../deployment/local-compose.md), xem lịch sử bằng quyền DB owner. PostgreSQL sẽ hỏi mật khẩu `HELLO_DB_PASSWORD` trong `.env`.
 
