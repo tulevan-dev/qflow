@@ -20,6 +20,7 @@
 
     <modules>
         <module>services/hello</module>
+        <module>services/identity</module>
         <module>services/gateway</module>
     </modules>
 

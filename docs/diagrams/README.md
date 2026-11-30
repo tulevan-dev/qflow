@@ -43,7 +43,7 @@ qflow-diagrams/
 ├── 26-mentor/              S26 cách làm việc
 ├── checklist/              CL Junior skill checklist
 ├── phase-0-skeleton/           Bộ khởi động Phase 0 (task, ADR gợi mở, DoD)
-├── phase-1-identity-gateway/   Tài liệu triển khai Phase 1 (00-README + 01–06)
+├── phase-1-identity-gateway/   Tài liệu triển khai Phase 1 (00-README + 01–07)
 ├── mmd/                    mỗi sơ đồ một file .mmd (sinh bằng tools/validate.mjs)
 ├── render/                 mỗi sơ đồ một file .svg đã render bằng Chromium (mở bằng trình duyệt)
 └── tools/                  validate.mjs (parse + xuất .mmd), render.py (render SVG bằng Playwright)

@@ -1,6 +1,5 @@
 server:
-#  port: 8080
-  port: 9090
+  port: 8080
 
 spring:
   application:
@@ -11,8 +10,7 @@ spring:
         webflux:
           routes:
             - id: hello-route
-              uri: ${HELLO_SERVICE_URL:http://localhost:9091}
-              # uri: ${HELLO_SERVICE_URL:http://hello:8081}
+              uri: ${HELLO_SERVICE_URL:http://localhost:8081}
               predicates:
                 - Path=/hello
   webflux:

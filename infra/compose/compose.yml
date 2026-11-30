@@ -93,6 +93,32 @@ services:
     networks:
       - qflow-net
 
+  identity:
+    build:
+      context: ../..
+      dockerfile: infra/compose/Dockerfile.java
+      args:
+        MODULE: identity
+    environment:
+      SERVER_PORT: 8082
+      LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
+      SPRING_MAIN_BANNER_MODE: "off"
+      SPRING_OUTPUT_ANSI_ENABLED: NEVER
+      IDENTITY_DB_URL: jdbc:postgresql://postgres:5432/identity_db
+      IDENTITY_DB_USER: identity_app
+      IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:?required}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8082/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - qflow-net
+
   gateway:
     build:
       context: ../..

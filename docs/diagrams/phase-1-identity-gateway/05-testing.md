@@ -86,7 +86,7 @@ flowchart LR
 | SEC-17 | Brute force đăng nhập | 429 từ gateway và/hoặc khóa tạm theo tài khoản |
 | SEC-18 | Refresh/logout thiếu header tùy biến hoặc Origin lạ | 403 `csrf-rejected` |
 | SEC-19 | Thuộc tính cookie refresh | `HttpOnly`, `Secure`, `SameSite=Strict`, `Path` đúng, `Max-Age` đúng |
-| SEC-20 | JWKS và log/response | JWKS không có phần private; log/response không chứa mật khẩu, token, hash; DB không chứa token gốc |
+| SEC-20 | JWKS và dữ liệu nhạy cảm | JWKS chỉ có khóa public. Log không chứa mật khẩu, token hoặc hash. Response chỉ mang access token trong body và refresh token trong cookie ở login/refresh thành công. DB chỉ lưu hash của refresh token. |
 
 Quét secret là **kiểm tra CI riêng** (không phải SEC): thất bại nếu có khóa/mật khẩu trong lịch sử commit.
 
@@ -147,7 +147,7 @@ flowchart TB
 | Test bảo mật pass | Báo cáo CI, danh sách SEC-01…SEC-20 và không có test bị `@Disabled` |
 | Không có secret trong repo | Log quét secret xanh; `.gitignore` có khóa; `.env.example` |
 | OpenAPI | File spec trong `docs/api/`, lint xanh, contract test xanh |
-| ADR | Đủ ADR-011 (source) và các quyết định 1–10 |
+| ADR | Đủ 11 quyết định trong [thiết kế P1-T01](07-t01-design.md#quyết-định), gồm ADR-011 về rotation và reuse |
 | Tự kiểm tra | Câu trả lời 20 câu ở file 06 |
 
 ## E. Những điều phải nhớ

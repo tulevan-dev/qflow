@@ -27,15 +27,15 @@ Nguồn: Phase 1 (S16), S07, S05 §5.1, S01. Thời lượng ≈ 2 tuần, độ
 | 20 | Câu hỏi tự kiểm tra | `06-checklists-pitfalls-selfcheck.md` mục 20 |
 
 ## Cách dùng
-1. Đọc 01 → 03 (thiết kế, luồng, dữ liệu, API).
-2. Làm T01 trước: chốt 11 quyết định thành ADR.
-3. Làm lần lượt T00 → T17; mỗi task phải có test xanh trước khi sang task sau.
+1. Xác nhận nền Phase 0 theo [T00](04-implementation-tasks.md#t00--kiểm-tra-nền-phase-0).
+2. Đọc 01 → 03 cùng [thiết kế P1-T01](07-t01-design.md) và [OpenAPI Phase 1](../../api/openapi-phase1.yaml).
+3. Tiếp tục từ T02 đến T17 theo thứ tự phụ thuộc trong file 04.
 4. Nghiệm thu bằng 05 mục 16; tự trả lời 20 câu ở 06.
 
 ## Quy ước nhãn
 - **ĐỀ XUẤT BỔ SUNG:** mình bổ sung để lấp khoảng trống triển khai, không phải quyết định của source.
 - **SOURCE CHƯA QUY ĐỊNH:** source không nêu; bạn tự chốt và ghi ADR.
-- Toàn bộ endpoint, tên bảng/cột phụ, tên test và đường dẫn file ở đây là đề xuất; DoD và tính năng lấy từ source.
+- Đọc thiết kế P1-T01 và OpenAPI để lấy các quyết định triển khai đã chốt. DoD và tính năng gốc lấy từ Blueprint.
 
 ## Sơ đồ
-24 sơ đồ Mermaid (PH1-D1 … PH1-D24), nằm trong các file 01, 02, 03, 04, 05. Đã được parser Mermaid 11 kiểm cú pháp; chưa render ra hình.
+24 sơ đồ Mermaid (PH1-D1 … PH1-D24) nằm trong các file 01 đến 05.
