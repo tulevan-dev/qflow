@@ -6,11 +6,11 @@ sequenceDiagram
   participant X as Trang tấn công trên origin B
   B->>GW: OPTIONS preflight kèm Origin A
   GW-->>B: Allow-Origin A, Allow-Credentials true, không dùng wildcard
-  B->>GW: POST refresh kèm cookie và header tùy biến
+  B->>GW: POST refresh kèm cookie, Origin và X-QFlow-CSRF
   GW->>ID: chuyển tiếp
-  ID->>ID: Origin thuộc allowlist và có header tùy biến thì cho qua
+  ID->>ID: Origin thuộc allowlist và X-QFlow-CSRF là 1 thì cho qua
   ID-->>B: 200 và Set-Cookie mới
   X->>GW: POST refresh từ origin B
-  Note over X,GW: SameSite=Strict nên trình duyệt không gửi cookie
+  Note over X,GW: Nếu khác site, SameSite=Strict chặn cookie
   GW->>ID: nếu vẫn tới được
   ID-->>X: 403 vì Origin không hợp lệ hoặc thiếu header tùy biến

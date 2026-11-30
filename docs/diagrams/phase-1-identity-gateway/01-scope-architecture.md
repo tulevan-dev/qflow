@@ -116,15 +116,16 @@ flowchart TB
 4. S05 không liệt kê bảng outbox cho identity-db ⇒ Phase 1 **không phát event** ra Kafka (Phase 6 mới có Kafka đầy đủ). *Hệ quả:* thay đổi role, tạo user chưa thông báo cho service khác; audit tạm bằng structured log (audit-service tới Phase 7).
 5. Không đặt logic nghiệp vụ vào `libs/common-web` (chỉ error model, correlation filter).
 
-## Mục 2b. Quyết định bạn phải tự chốt (trong task T01, mỗi cái một ADR ngắn)
-Nguyên tắc mentor: mình đưa lựa chọn và gợi ý, **bạn quyết và ghi lý do**.
+## Mục 2b. Các phương án được xem xét trong T01
+
+Bảng lưu các phương án ban đầu. [Thiết kế P1-T01 và danh sách ADR](07-t01-design.md#quyết-định) ghi các lựa chọn đã chốt.
 
 | # | Quyết định | Source nói gì | Lựa chọn | Gợi ý của mình |
 |---|---|---|---|---|
 | 1 | Thuật toán hash mật khẩu | "Argon2id (hoặc BCrypt cost ≥ 12)" — chưa chốt | Argon2id (thêm dependency, OWASP ưu tiên) · BCrypt cost 12 (đơn giản; **cắt ở 72 byte**) | Cả hai đều chấp nhận được; bắt buộc ghi ADR và giới hạn độ dài mật khẩu tối đa để tránh DoS/cắt cụt |
 | 2 | TTL access token | ~10–15 phút | 10 hoặc 15 phút | 15 phút, cấu hình được; ghi trade-off role cũ còn hiệu lực tối đa bằng TTL |
 | 3 | TTL refresh token | 7–14 ngày | cố định theo token (sliding) · thêm trần tuyệt đối theo family | Bắt đầu 7 ngày; trần tuyệt đối theo family là OPTIONAL |
-| 4 | Path của cookie refresh | `path=/auth/refresh` | Cookie Path **phải khớp đường dẫn thật** (nếu API là `/api/v1/auth/refresh` thì Path phải là chính nó) | Chốt một đường dẫn duy nhất cho refresh/logout và đặt Path khớp; kiểm bằng test |
+| 4 | Path của cookie refresh | `path=/auth/refresh` | Path chung cho refresh và logout · gộp hai thao tác vào một URL · Path gốc | Kiểm bằng test trình duyệt rằng cùng cookie tới được cả hai endpoint |
 | 5 | Cấp role ORGANIZER | chưa nêu khi nào | (a) cấp lúc **ADMIN verify** · (b) cấp lúc nộp hồ sơ | (a): chỉ tài khoản đã VERIFIED mới có role; khớp điều kiện submit ở S04 |
 | 6 | Lưu bộ đếm lock | S07: "lock tạm sau N lần sai"; S05 chưa có cột | (a) cột `failed_login_count`, `locked_until` trong `users` · (b) Redis cho identity | (a): giữ đúng "identity chỉ PostgreSQL" (S03) |
 | 7 | Race khi refresh song song bằng cùng token | chưa nêu | coi là reuse (nghiêm) · cho **grace window** ngắn | Nghiêm ngặt trước, client đã có single-flight (S08); chỉ thêm grace nếu thấy false positive |
@@ -136,5 +137,5 @@ Nguyên tắc mentor: mình đưa lựa chọn và gợi ý, **bạn quyết và
 ## E. Những điều phải nhớ
 - Gateway bị bypass thì service vẫn phải tự bảo vệ.
 - Header như `X-User-Id` chỉ đáng tin khi gateway tự gắn sau khi xóa bản từ ngoài.
-- Thay đổi role chỉ có hiệu lực ở access token mới (tối đa sau TTL access); đây là trade-off có chủ đích của JWT stateless.
+- JWT đã cấp giữ quyền cũ đến lúc hết hạn cộng clock skew. JWT cấp mới dùng quyền hiện tại từ Identity.
 - **SOURCE CHƯA QUY ĐỊNH:** mọi mục ở bảng quyết định trên.

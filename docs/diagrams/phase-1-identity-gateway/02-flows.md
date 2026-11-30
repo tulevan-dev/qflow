@@ -120,8 +120,8 @@ sequenceDiagram
 ### PH1-D8 — Dòng thời gian một phiên
 ```mermaid
 flowchart LR
-  L["Login"] --> A1["Access A1<br/>10–15 phút, trong memory"]
-  L --> R1["Refresh R1<br/>7–14 ngày, cookie httpOnly<br/>family F1"]
+  L["Login"] --> A1["Access A1<br/>10 phút, trong memory"]
+  L --> R1["Refresh R1<br/>7 ngày, cookie HttpOnly<br/>family F1 tối đa 30 ngày"]
   A1 -->|"hết hạn"| RF1["Refresh bằng R1"]
   RF1 --> A2["Access A2"]
   RF1 --> R2["Refresh R2, R1 bị revoke<br/>cùng family F1"]
@@ -156,29 +156,29 @@ sequenceDiagram
   actor C as Client
   participant ID as identity
   participant DB as identity-db
-  C->>ID: POST refresh kèm cookie R1 và Origin
-  ID->>ID: kiểm Origin hoặc header tùy biến, chống CSRF
+  C->>ID: POST refresh kèm cookie R1, Origin và X-QFlow-CSRF
+  ID->>ID: kiểm Origin thuộc allowlist và X-QFlow-CSRF là 1
   ID->>ID: hash R1
-  ID->>DB: SELECT refresh_tokens theo token_hash
-  alt không có hoặc đã quá hạn
+  ID->>DB: tìm chủ phiên, khóa hàng user và đọc lại token
+  alt thiếu, không nhận diện được, hết hạn hoặc revoked mà chưa xoay
     ID-->>C: 401 và xóa cookie
-  else đã revoked hoặc đã rotated, tức dùng lại token cũ
+  else đã xoay và còn hạn, kể cả request đồng thời
     ID->>DB: UPDATE revoke mọi token chưa revoke của family
+    ID->>DB: COMMIT
     ID-->>C: 401, xóa cookie, ghi log sự kiện bảo mật
-  else đang ACTIVE
+  else token còn hoạt động
     ID->>DB: kiểm user còn ACTIVE, đọc lại roles hiện tại
-    ID->>DB: UPDATE revoked_at, replaced_by WHERE id = R1 AND revoked_at IS NULL
-    alt 0 dòng bị ảnh hưởng, request khác đã rotate trước
-      ID->>DB: xử lý như reuse hoặc grace window, theo quyết định 7
-      ID-->>C: 401
-    else đúng 1 dòng
-      ID->>DB: INSERT R2 cùng family_id, expires_at mới
-      ID->>ID: tạo access token mới với roles mới đọc
+    alt user không còn ACTIVE
+      ID-->>C: 401 và xóa cookie
+    else user còn ACTIVE
+      ID->>DB: UPDATE revoked_at WHERE id = R1 AND revoked_at IS NULL
+      ID->>DB: INSERT R2 cùng family_id, rồi UPDATE replaced_by của R1
+      ID->>DB: COMMIT
       ID-->>C: 200 access mới và Set-Cookie R2
     end
   end
 ```
-- **Atomic:** việc "revoke R1" phải là **một câu UPDATE có điều kiện** và kiểm số dòng bị ảnh hưởng, không phải SELECT rồi UPDATE ở tầng ứng dụng (cùng bài học chống race ở Phase 4). Hai request đồng thời dùng cùng R1 thì chỉ một cái thắng.
+- **Atomic:** khóa hàng user, đọc lại trạng thái phiên và kiểm số dòng khi UPDATE có điều kiện. Request cùng token đến sau nhìn thấy trạng thái đã xoay. [ADR-011](../../decisions/ADR-011-refresh-token-rotation.md)
 - Mỗi lần refresh đọc lại roles/status từ DB ⇒ đây là chỗ role mới và lock tài khoản có hiệu lực.
 - Request refresh song song từ 2 tab có thể bị coi là reuse; giải pháp phía client là **single-flight** (S08-D3).
 
@@ -204,16 +204,16 @@ sequenceDiagram
   participant X as Trang tấn công trên origin B
   B->>GW: OPTIONS preflight kèm Origin A
   GW-->>B: Allow-Origin A, Allow-Credentials true, không dùng wildcard
-  B->>GW: POST refresh kèm cookie và header tùy biến
+  B->>GW: POST refresh kèm cookie, Origin và X-QFlow-CSRF
   GW->>ID: chuyển tiếp
-  ID->>ID: Origin thuộc allowlist và có header tùy biến thì cho qua
+  ID->>ID: Origin thuộc allowlist và X-QFlow-CSRF là 1 thì cho qua
   ID-->>B: 200 và Set-Cookie mới
   X->>GW: POST refresh từ origin B
-  Note over X,GW: SameSite=Strict nên trình duyệt không gửi cookie
+  Note over X,GW: Nếu khác site, SameSite=Strict chặn cookie
   GW->>ID: nếu vẫn tới được
   ID-->>X: 403 vì Origin không hợp lệ hoặc thiếu header tùy biến
 ```
-- Cookie refresh: `HttpOnly; Secure; SameSite=Strict; Path` **khớp đường dẫn refresh**; chỉ dùng cho refresh/logout.
+- Cookie refresh dùng `HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth`. Refresh và logout dùng cookie. Login và register bỏ qua cookie đầu vào. [ADR-016](../../decisions/ADR-016-refresh-cookie.md)
 - `SameSite=Strict` chỉ giúp khi web và API cùng *site* (cùng tên miền đăng ký, ví dụ khác subdomain). Nếu khác site hoàn toàn thì cookie không gửi được: cần thiết kế deploy hợp lý (S21).
 - Không dùng `Allow-Origin: *` cùng `Allow-Credentials: true`.
 
@@ -222,14 +222,14 @@ sequenceDiagram
 ### PH1-D13 — Logout
 ```mermaid
 flowchart TB
-  LO["POST logout kèm cookie refresh"] --> H["Hash token, tìm trong DB"]
-  H --> Q{"Tìm thấy?"}
+  LO["POST logout, kiểm Origin và X-QFlow-CSRF"] --> H["Hash token nếu có, tìm trong DB"]
+  H --> Q{"Nhận diện được token còn hạn?"}
   Q -->|"có"| RV["Revoke token và family"]
   Q -->|"không"| NOP["Không làm gì, vẫn trả thành công: idempotent"]
   RV --> CK["Xóa cookie: Set-Cookie Max-Age=0, cùng Path và thuộc tính"]
   NOP --> CK
   CK --> OK["204"]
-  OK --> AT["Access token hiện có vẫn hợp lệ đến khi hết hạn, tối đa khoảng 15 phút"]
+  OK --> AT["Access token hiện có vẫn hợp lệ đến exp cộng clock skew"]
   AT --> DL{"Cần chặn ngay?"}
   DL -->|"có"| DN["Denylist jti trong Redis: OPTIONAL, ngoài Phase 1"]
   DL -->|"không"| W["Chấp nhận trade-off của JWT stateless"]
@@ -289,11 +289,11 @@ sequenceDiagram
   participant ID as identity
   participant DB as identity-db
   U->>ID: nộp hồ sơ với org_name
-  ID->>DB: INSERT organizer_profiles PENDING, kiểm chưa có hồ sơ đang mở
+  ID->>DB: tạo PENDING hoặc chuyển hồ sơ REJECTED về PENDING
   ID-->>U: 201 trạng thái PENDING
   A->>ID: xem danh sách PENDING
   A->>ID: approve hoặc reject user U
-  ID->>DB: 1 transaction: cập nhật status, verified_by, verified_at và với approve thêm role ORGANIZER
+  ID->>DB: xử lý PENDING trong một transaction, approve ghi xác minh và cấp ORGANIZER, reject ghi lý do
   ID-->>A: 200
   Note over U,ID: access token cũ của U chưa có role ORGANIZER cho đến khi refresh
 ```

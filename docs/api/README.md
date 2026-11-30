@@ -1,4 +1,6 @@
-# API Phase 0
+# API QFlow
+
+## Phase 0
 
 Với Docker Compose, gọi Gateway qua `http://127.0.0.1:8080`.
 
@@ -22,6 +24,14 @@ Kiểm tra hợp đồng với ruleset `spec` của Redocly CLI. Trên Windows, 
 
 ```bash
 npx --yes @redocly/cli@2.12.0 lint --extends spec docs/api/openapi-phase0.yaml
+```
+
+## Phase 1 — Identity
+
+Bản thiết kế P1-T01 mô tả endpoint auth, user, organizer, admin và JWKS qua Gateway. Gateway hiện phục vụ Swagger UI của Phase 0. [OpenAPI Phase 1](openapi-phase1.yaml) · [Thiết kế P1-T01](../diagrams/phase-1-identity-gateway/07-t01-design.md)
+
+```bash
+npx --yes @redocly/cli@2.12.0 lint --extends spec docs/api/openapi-phase0.yaml docs/api/openapi-phase1.yaml
 ```
 
 - [Chuẩn lỗi và correlation ID](error-model.md)

@@ -5,10 +5,10 @@ sequenceDiagram
   participant ID as identity
   participant DB as identity-db
   U->>ID: nộp hồ sơ với org_name
-  ID->>DB: INSERT organizer_profiles PENDING, kiểm chưa có hồ sơ đang mở
+  ID->>DB: tạo PENDING hoặc chuyển hồ sơ REJECTED về PENDING
   ID-->>U: 201 trạng thái PENDING
   A->>ID: xem danh sách PENDING
   A->>ID: approve hoặc reject user U
-  ID->>DB: 1 transaction: cập nhật status, verified_by, verified_at và với approve thêm role ORGANIZER
+  ID->>DB: xử lý PENDING trong một transaction, approve ghi xác minh và cấp ORGANIZER, reject ghi lý do
   ID-->>A: 200
   Note over U,ID: access token cũ của U chưa có role ORGANIZER cho đến khi refresh

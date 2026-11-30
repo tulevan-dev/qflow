@@ -1,6 +1,6 @@
 flowchart LR
-  L["Login"] --> A1["Access A1<br/>10–15 phút, trong memory"]
-  L --> R1["Refresh R1<br/>7–14 ngày, cookie httpOnly<br/>family F1"]
+  L["Login"] --> A1["Access A1<br/>10 phút, trong memory"]
+  L --> R1["Refresh R1<br/>7 ngày, cookie HttpOnly<br/>family F1 tối đa 30 ngày"]
   A1 -->|"hết hạn"| RF1["Refresh bằng R1"]
   RF1 --> A2["Access A2"]
   RF1 --> R2["Refresh R2, R1 bị revoke<br/>cùng family F1"]

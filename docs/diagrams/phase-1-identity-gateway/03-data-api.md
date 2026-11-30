@@ -1,6 +1,6 @@
 # PHASE 1 — Data model và API contract (Mục 11–12)
 
-> Cột/bảng có trong source (S05 §5.1) được ghi là *source*. Mọi thứ khác là **ĐỀ XUẤT BỔ SUNG**. Source **không** định nghĩa endpoint nào cho identity: toàn bộ endpoint dưới đây là đề xuất.
+> Cột/bảng có trong Blueprint (S05 §5.1) được ghi là *source*. Các lựa chọn triển khai nằm trong [thiết kế P1-T01](07-t01-design.md) và [OpenAPI Phase 1](../../api/openapi-phase1.yaml).
 
 ## Mục 11. Data model và thiết kế token family
 
@@ -39,6 +39,7 @@ erDiagram
     string token_hash UK "source: chỉ lưu hash"
     uuid family_id "source: phát hiện reuse"
     timestamp expires_at
+    timestamp family_expires_at "ADR-015"
     timestamp revoked_at
     uuid replaced_by
     string user_agent
@@ -72,7 +73,7 @@ erDiagram
 |---|---|---|
 | Register | INSERT `users` + INSERT `user_roles` | không để user không có role |
 | Login thành công | INSERT `refresh_tokens` + reset `failed_login_count` | |
-| Refresh | UPDATE revoke token cũ có điều kiện + INSERT token mới | **atomic**, không nhận 2 token từ 1 token |
+| Refresh | Khóa hàng user → UPDATE revoke có điều kiện → INSERT token mới → ghi `replaced_by` | Một lần xoay cho mỗi token, liên kết chỉ đến bản ghi đã tồn tại |
 | Reuse detected | UPDATE revoke cả family | |
 | Logout | UPDATE revoke family | idempotent |
 | ADMIN approve organizer | UPDATE `organizer_profiles` + INSERT `user_roles ORGANIZER` | hồ sơ và role luôn khớp nhau |
@@ -104,7 +105,7 @@ flowchart LR
   AD --> E13["PATCH /api/v1/admin/users/userId/status"]
 ```
 
-### 12.1 Bảng endpoint (tất cả: ĐỀ XUẤT)
+### 12.1 Bảng endpoint
 | # | Method và đường dẫn | Actor | Xác thực | Request | Response thành công | Lỗi |
 |---|---|---|---|---|---|---|
 | 1 | `POST /api/v1/auth/register` | Guest | không | `email`, `password` | 201 `id`, `email`, `roles` | 400, 409, 429 |
@@ -115,19 +116,21 @@ flowchart LR
 | 6 | `GET /api/v1/users/me` | Mọi role | Bearer | — | 200 `id`, `email`, `roles`, `status` | 401 |
 | 7 | `POST /api/v1/organizers/profile` | ATTENDEE | Bearer | `orgName` | 201 `status=PENDING` | 400, 401, 403, 409 |
 | 8 | `GET /api/v1/organizers/profile/me` | Mọi role | Bearer | — | 200 hoặc 404 | 401, 404 |
-| 9 | `GET /api/v1/admin/organizers?status=PENDING` | ADMIN | Bearer | query lọc, phân trang | 200 danh sách | 401, 403 |
-| 10 | `POST /api/v1/admin/organizers/{userId}/approve` | ADMIN | Bearer | — | 200 | 401, 403, 404, 409 |
+| 9 | `GET /api/v1/admin/organizers?status=PENDING` | ADMIN | Bearer | query lọc, phân trang | 200 danh sách | 400, 401, 403 |
+| 10 | `POST /api/v1/admin/organizers/{userId}/approve` | ADMIN | Bearer | — | 200 | 400, 401, 403, 404, 409 |
 | 11 | `POST /api/v1/admin/organizers/{userId}/reject` | ADMIN | Bearer | `reason` | 200 | 400, 401, 403, 404, 409 |
 | 12 | `PUT /api/v1/admin/users/{userId}/roles` | ADMIN | Bearer | `roles[]` | 200 | 400, 401, 403, 404, 409 |
-| 13 | `PATCH /api/v1/admin/users/{userId}/status` | ADMIN | Bearer | `status` ACTIVE hoặc LOCKED | 200 | 400, 401, 403, 404 |
+| 13 | `PATCH /api/v1/admin/users/{userId}/status` | ADMIN | Bearer | `status` ACTIVE hoặc LOCKED | 200 | 400, 401, 403, 404, 409 |
 
 Route công khai ở gateway (không cần Bearer): #1, #2, #3, #4, #5. Mọi route còn lại cần JWT hợp lệ; nhóm `/admin/**` cần role `ADMIN` ở **cả gateway lẫn method security**.
+
+OpenAPI liệt kê thêm lỗi 415 cho endpoint nhận JSON và các lỗi upstream qua Gateway.
 
 ### 12.2 Validation (ĐỀ XUẤT)
 | Trường | Quy tắc |
 |---|---|
 | `email` | định dạng hợp lệ, độ dài tối đa hợp lý, chuẩn hóa lower-case trước khi lưu và so sánh |
-| `password` | độ dài tối thiểu theo chính sách (bạn chốt), **tối đa có giới hạn** (BCrypt chỉ dùng 72 byte đầu; hash chậm tốn CPU nên giới hạn để tránh DoS) |
+| `password` | tối thiểu 15 Unicode code point, tối đa 72 byte UTF-8, giữ nguyên giá trị đầu vào |
 | `orgName` | không rỗng, độ dài tối đa, chống HTML/script khi hiển thị về sau |
 | `roles[]` | chỉ nhận giá trị hợp lệ; không cho `GUEST`, `SYSTEM` |
 
@@ -155,11 +158,12 @@ Dùng error model Phase 0 (RFC 7807: `type`, `title`, `status`, `detail`, `insta
 | login | không | có rate limit |
 | refresh | **không** (mỗi lần xoay token) | client dùng single-flight; không tự động retry mù |
 | logout | có | gọi lại vẫn 204 |
-| đổi role / duyệt organizer | nên idempotent theo kết quả cuối | đề xuất |
-- Timeout gateway → identity: **giá trị bạn đặt và ghi lý do** (S10 yêu cầu mọi timeout có giá trị rõ ràng).
+| đổi role / đổi trạng thái user | có | cùng yêu cầu hợp lệ giữ cùng trạng thái cuối |
+| duyệt / từ chối hồ sơ | trạng thái chỉ đổi một lần | hồ sơ rời PENDING, lần gọi sau trả 409 |
+- Gateway dùng timeout kết nối 1 giây và timeout phản hồi 3 giây theo mặc định. [Thiết kế P1-T01](07-t01-design.md#ràng-buộc-cho-các-task-tiếp-theo)
 
-### 12.5 Cookie refresh (ĐỀ XUẤT thông số)
-`Set-Cookie: refresh_token=<opaque>; HttpOnly; Secure; SameSite=Strict; Path=<đúng đường dẫn refresh>; Max-Age=<TTL refresh>`
+### 12.5 Cookie refresh
+`Set-Cookie: refresh_token=<opaque>; HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth; Max-Age=<số giây còn lại>`
 - Trong dev qua HTTP cục bộ, `Secure` có thể cần cấu hình riêng theo profile; **không** tắt `Secure` ở môi trường thật.
 
 ### 12.6 OpenAPI
@@ -169,5 +173,4 @@ Dùng error model Phase 0 (RFC 7807: `type`, `title`, `status`, `detail`, `insta
 ## E. Những điều phải nhớ
 - Không bao giờ trả `password_hash`, `token_hash`, hay chi tiết lock cho client.
 - Phản hồi lỗi login phải đồng nhất giữa "không có user" và "sai mật khẩu".
-- `GET /users/me` đọc từ DB hay từ JWT: **SOURCE CHƯA QUY ĐỊNH**; đọc DB cho dữ liệu mới nhất, đọc JWT nếu chấp nhận dữ liệu tối đa trễ bằng TTL access.
-- **SOURCE CHƯA QUY ĐỊNH:** toàn bộ endpoint, schema request/response, phân trang cho danh sách admin.
+- `GET /api/v1/users/me` đọc dữ liệu hiện tại từ DB. OpenAPI ghi schema và phân trang của các endpoint admin.

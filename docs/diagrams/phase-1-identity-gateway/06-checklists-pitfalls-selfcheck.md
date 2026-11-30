@@ -14,7 +14,7 @@
 | Refresh | Xóa dòng token thay vì revoke | Mất khả năng phát hiện reuse | Chỉ set `revoked_at` |
 | Refresh | Quên kiểm user còn ACTIVE khi refresh | Tài khoản bị khóa vẫn gia hạn phiên | Kiểm trong cùng luồng refresh |
 | Refresh | Dùng `Random` thay nguồn ngẫu nhiên an toàn | Đoán được token | Dùng nguồn an toàn 256-bit |
-| Cookie | `Path` không khớp đường dẫn refresh (ví dụ `/auth/refresh` nhưng API là `/api/v1/auth/refresh`) | Trình duyệt không gửi cookie | Chốt đường dẫn, đặt Path khớp, có test |
+| Cookie | `Path` chỉ bao phủ refresh | Trình duyệt không gửi cookie tới logout | Đặt `Path=/api/v1/auth` và kiểm cả hai endpoint |
 | Cookie | Xóa cookie sai thuộc tính | Cookie còn lại sau logout | Dùng đúng Path/thuộc tính khi xóa |
 | Cookie | Web và API khác site + `SameSite=Strict` | Cookie không bao giờ gửi | Cùng site, hoặc thiết kế lại có chủ đích |
 | CORS | `Allow-Origin: *` cùng `Allow-Credentials` | Mở cửa cho mọi origin | Allowlist cụ thể |

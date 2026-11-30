@@ -1,0 +1,853 @@
+openapi: 3.0.3
+info:
+  title: QFlow Phase 1 Identity API
+  version: 0.1.0
+  description: Draft HTTP contract for Identity through Gateway. Phase 1 routes are planned.
+servers:
+  - url: /
+    description: QFlow API Gateway
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/auth/register:
+    post:
+      operationId: register
+      summary: Register an account
+      description: The server assigns ATTENDEE and ignores client-supplied role fields.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Credentials'
+      responses:
+        '201':
+          $ref: '#/components/responses/RegisteredUser'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '409':
+          $ref: '#/components/responses/RegistrationConflict'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
+  /api/v1/auth/login:
+    post:
+      operationId: login
+      summary: Start an authenticated session
+      description: Returns the access JWT in the body and the opaque refresh token in Set-Cookie.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Credentials'
+      responses:
+        '200':
+          $ref: '#/components/responses/Session'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/InvalidCredentials'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
+  /api/v1/auth/refresh:
+    post:
+      operationId: refresh
+      summary: Rotate the current refresh token
+      description: Requires a refresh cookie and both CSRF headers. A successful response replaces the cookie. Clients serialize refresh and avoid automatic retries.
+      security:
+        - refreshCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+        - $ref: '#/components/parameters/CsrfOrigin'
+        - $ref: '#/components/parameters/CsrfHeader'
+      responses:
+        '200':
+          $ref: '#/components/responses/Session'
+        '401':
+          $ref: '#/components/responses/InvalidRefreshToken'
+        '403':
+          $ref: '#/components/responses/CsrfRejected'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
+  /api/v1/auth/logout:
+    post:
+      operationId: logout
+      summary: Close the refresh session
+      description: Requires both CSRF headers. A known unexpired refresh cookie identifies the family to revoke. Missing, unknown or expired cookies also return 204 and clear the cookie. Issued access tokens expire independently.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+        - $ref: '#/components/parameters/CsrfOrigin'
+        - $ref: '#/components/parameters/CsrfHeader'
+      responses:
+        '204':
+          $ref: '#/components/responses/Logout'
+        '403':
+          $ref: '#/components/responses/CsrfRejected'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
+  /.well-known/jwks.json:
+    get:
+      operationId: getJwks
+      summary: Read public JWT verification keys
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          $ref: '#/components/responses/PublicKeys'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
+  /api/v1/users/me:
+    get:
+      operationId: getCurrentUser
+      summary: Read the current account
+      description: The response reflects the current account and roles in Identity storage.
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          $ref: '#/components/responses/User'
+        '401':
+          $ref: '#/components/responses/InvalidBearer'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
+  /api/v1/organizers/profile:
+    post:
+      operationId: submitOrganizerProfile
+      summary: Submit an organizer profile
+      description: Requires ATTENDEE. Creates a PENDING profile or resubmits a REJECTED profile.
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrganizerProfileRequest'
+      responses:
+        '201':
+          $ref: '#/components/responses/OrganizerProfile'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/InvalidBearer'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/StateConflict'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
+  /api/v1/organizers/profile/me:
+    get:
+      operationId: getMyOrganizerProfile
+      summary: Read my organizer profile
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          $ref: '#/components/responses/OrganizerProfile'
+        '401':
+          $ref: '#/components/responses/InvalidBearer'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
+  /api/v1/admin/organizers:
+    get:
+      operationId: listOrganizerProfiles
+      summary: List organizer profiles
+      description: Requires ADMIN. Defaults to PENDING and sorts by userId in ascending order.
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+        - $ref: '#/components/parameters/OrganizerStatus'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          $ref: '#/components/responses/OrganizerProfilePage'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/InvalidBearer'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
+  /api/v1/admin/organizers/{userId}/approve:
+    post:
+      operationId: approveOrganizerProfile
+      summary: Approve an organizer profile
+      description: Requires ADMIN. Approves a PENDING profile for another account and grants ORGANIZER atomically.
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '200':
+          $ref: '#/components/responses/OrganizerProfile'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/InvalidBearer'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/StateConflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
+  /api/v1/admin/organizers/{userId}/reject:
+    post:
+      operationId: rejectOrganizerProfile
+      summary: Reject an organizer profile
+      description: Requires ADMIN. Records the rejection reason for a PENDING profile.
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RejectOrganizerRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/OrganizerProfile'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/InvalidBearer'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/StateConflict'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
+  /api/v1/admin/users/{userId}/roles:
+    put:
+      operationId: replaceUserRoles
+      summary: Replace the target user's roles
+      description: Requires ADMIN. Keep the target's ORGANIZER membership as-is and preserve at least one active ADMIN.
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RolesRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/User'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/InvalidBearer'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/StateConflict'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
+  /api/v1/admin/users/{userId}/status:
+    patch:
+      operationId: changeUserStatus
+      summary: Activate or lock an account
+      description: Requires ADMIN. Locking revokes all refresh sessions and preserves at least one active ADMIN. Reactivating an account does not restore revoked sessions.
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StatusRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/User'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/InvalidBearer'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/StateConflict'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    refreshCookie:
+      type: apiKey
+      in: cookie
+      name: refresh_token
+  parameters:
+    CorrelationId:
+      name: X-Correlation-Id
+      in: header
+      description: Gateway preserves a canonical UUID or generates one if absent or invalid.
+      schema:
+        type: string
+        format: uuid
+    CsrfOrigin:
+      name: Origin
+      in: header
+      required: true
+      description: Exact origin present in the configured allowlist.
+      schema:
+        type: string
+    CsrfHeader:
+      name: X-QFlow-CSRF
+      in: header
+      required: true
+      schema:
+        type: string
+        enum: ['1']
+    UserId:
+      name: userId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    OrganizerStatus:
+      name: status
+      in: query
+      schema:
+        type: string
+        enum: [PENDING, VERIFIED, REJECTED]
+        default: PENDING
+    Page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+    Size:
+      name: size
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+  headers:
+    CorrelationId:
+      required: true
+      description: UUID used to correlate the request across Gateway and Identity logs.
+      schema:
+        type: string
+        format: uuid
+    RefreshCookie:
+      required: true
+      description: Host-only refresh_token with HttpOnly, Secure, SameSite=Strict and Path=/api/v1/auth. Max-Age is the remaining lifetime.
+      schema:
+        type: string
+    ClearRefreshCookie:
+      required: true
+      description: Clears refresh_token with Max-Age=0 on the same host and Path=/api/v1/auth.
+      schema:
+        type: string
+    NoStore:
+      required: true
+      schema:
+        type: string
+        enum: [no-store]
+    RetryAfter:
+      required: true
+      description: Seconds before retrying.
+      schema:
+        type: integer
+        minimum: 1
+    BearerChallenge:
+      required: true
+      description: Bearer authentication challenge.
+      schema:
+        type: string
+  schemas:
+    Credentials:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          format: password
+          writeOnly: true
+          minLength: 15
+          description: At least 15 Unicode code points and at most 72 bytes in UTF-8. The server checks byte length.
+    Role:
+      type: string
+      enum: [ATTENDEE, ORGANIZER, EVENT_STAFF, MODERATOR, ADMIN]
+    RegisteredUser:
+      type: object
+      required: [id, email, roles]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        roles:
+          type: array
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/Role'
+    User:
+      allOf:
+        - $ref: '#/components/schemas/RegisteredUser'
+        - type: object
+          required: [status]
+          properties:
+            status:
+              type: string
+              enum: [ACTIVE, LOCKED]
+    Session:
+      type: object
+      required: [accessToken, tokenType, expiresIn]
+      properties:
+        accessToken:
+          type: string
+          description: RS256 access JWT. Keep it in memory.
+        tokenType:
+          type: string
+          enum: [Bearer]
+        expiresIn:
+          type: integer
+          minimum: 1
+          description: Access token lifetime in seconds.
+          example: 600
+    Jwks:
+      type: object
+      required: [keys]
+      properties:
+        keys:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/RsaPublicJwk'
+    RsaPublicJwk:
+      type: object
+      additionalProperties: false
+      required: [kty, use, alg, kid, n, e]
+      properties:
+        kty:
+          type: string
+          enum: [RSA]
+        use:
+          type: string
+          enum: [sig]
+        alg:
+          type: string
+          enum: [RS256]
+        kid:
+          type: string
+        n:
+          type: string
+          description: Base64url-encoded RSA modulus.
+        e:
+          type: string
+          description: Base64url-encoded RSA public exponent.
+    OrganizerProfileRequest:
+      type: object
+      required: [orgName]
+      properties:
+        orgName:
+          type: string
+          minLength: 1
+          maxLength: 120
+          description: Must contain a non-whitespace character.
+    OrganizerProfile:
+      type: object
+      required: [userId, orgName, status]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        orgName:
+          type: string
+        status:
+          type: string
+          enum: [PENDING, VERIFIED, REJECTED]
+        verifiedBy:
+          type: string
+          format: uuid
+          description: Present for VERIFIED profiles.
+        verifiedAt:
+          type: string
+          format: date-time
+          description: Present for VERIFIED profiles.
+        rejectionReason:
+          type: string
+          description: Present for REJECTED profiles.
+    OrganizerProfilePage:
+      type: object
+      required: [items, page, size, hasNext]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrganizerProfile'
+        page:
+          type: integer
+          minimum: 0
+        size:
+          type: integer
+          minimum: 1
+        hasNext:
+          type: boolean
+    RejectOrganizerRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: Must contain a non-whitespace character.
+    RolesRequest:
+      type: object
+      required: [roles]
+      properties:
+        roles:
+          type: array
+          uniqueItems: true
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/Role'
+    StatusRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ACTIVE, LOCKED]
+  responses:
+    RegisteredUser:
+      description: Account created.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/RegisteredUser'
+    Session:
+      description: Access token and refresh cookie issued.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/CorrelationId'
+        Set-Cookie:
+          $ref: '#/components/headers/RefreshCookie'
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Session'
+    Logout:
+      description: Session closed or already absent.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/CorrelationId'
+        Set-Cookie:
+          $ref: '#/components/headers/ClearRefreshCookie'
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+    PublicKeys:
+      description: Public signing keys.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Jwks'
+    User:
+      description: Current user representation.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/User'
+    OrganizerProfile:
+      description: Organizer profile representation.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OrganizerProfile'
+    OrganizerProfilePage:
+      description: A page of organizer profiles.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OrganizerProfilePage'
+    ValidationError:
+      description: Invalid input or malformed JSON. Problem type ends in validation-error.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: './openapi-phase0.yaml#/components/schemas/ProblemDetails'
+    InvalidCredentials:
+      description: Wrong credentials or account unavailable. Problem type ends in invalid-credentials.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: './openapi-phase0.yaml#/components/schemas/ProblemDetails'
+    InvalidRefreshToken:
+      description: Refresh cookie missing, unknown, expired, revoked or reused, or account unavailable. Problem type ends in refresh-token-invalid.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/CorrelationId'
+        Set-Cookie:
+          $ref: '#/components/headers/ClearRefreshCookie'
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/problem+json:
+          schema:
+            $ref: './openapi-phase0.yaml#/components/schemas/ProblemDetails'
+    InvalidBearer:
+      description: Bearer token missing, invalid or expired. Problem type ends in invalid-token or token-expired.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/CorrelationId'
+        WWW-Authenticate:
+          $ref: '#/components/headers/BearerChallenge'
+      content:
+        application/problem+json:
+          schema:
+            $ref: './openapi-phase0.yaml#/components/schemas/ProblemDetails'
+    Forbidden:
+      description: The authenticated user cannot perform the operation. Problem type ends in forbidden.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: './openapi-phase0.yaml#/components/schemas/ProblemDetails'
+    CsrfRejected:
+      description: Origin or CSRF header rejected. Problem type ends in csrf-rejected.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: './openapi-phase0.yaml#/components/schemas/ProblemDetails'
+    NotFound:
+      description: User or organizer profile not found. Problem type ends in not-found.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: './openapi-phase0.yaml#/components/schemas/ProblemDetails'
+    RegistrationConflict:
+      description: Email already registered. Problem type ends in email-already-registered.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: './openapi-phase0.yaml#/components/schemas/ProblemDetails'
+    StateConflict:
+      description: Operation conflicts with current state or a role invariant. Problem type ends in invalid-state-transition.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: './openapi-phase0.yaml#/components/schemas/ProblemDetails'
+    UnsupportedMediaType:
+      description: JSON request body required. Problem type ends in unsupported-media-type.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: './openapi-phase0.yaml#/components/schemas/ProblemDetails'
+    RateLimited:
+      description: Login or registration exceeded the IP rate limit. Problem type ends in too-many-requests.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/CorrelationId'
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+      content:
+        application/problem+json:
+          schema:
+            $ref: './openapi-phase0.yaml#/components/schemas/ProblemDetails'
+    InternalServerError:
+      description: Gateway or Identity could not complete the request.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: './openapi-phase0.yaml#/components/schemas/ProblemDetails'
+    BadGateway:
+      description: Identity returned an unusable response.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: './openapi-phase0.yaml#/components/schemas/ProblemDetails'
+    UpstreamUnavailable:
+      description: Identity or a required dependency is unavailable.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: './openapi-phase0.yaml#/components/schemas/ProblemDetails'
+    GatewayTimeout:
+      description: Identity did not respond within the Gateway timeout.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: './openapi-phase0.yaml#/components/schemas/ProblemDetails'

@@ -51,14 +51,14 @@ flowchart TB
 ## T01 — Chốt thiết kế, ADR, OpenAPI nháp
 - **Mục tiêu:** Chốt 11 quyết định ở file 01 mục 2b trước khi viết code; có hợp đồng API nháp.
 - **Kiến thức cần hiểu:** ADR (Context, Decision, Alternatives, Trade-offs, Consequences); JWT claims; thuộc tính cookie; chính sách mật khẩu.
-- **Input / Output:** Input: file 01, 02, 03. Output: ADR-011 (refresh rotation, source) + ADR cho các quyết định 1–10; OpenAPI skeleton.
+- **Input / Output:** Đọc file 01, 02, 03. Đầu ra gồm [11 quyết định có ADR và hai luồng thiết kế](07-t01-design.md) cùng [OpenAPI nháp](../../api/openapi-phase1.yaml). ADR-011 ghi refresh rotation, reuse và xử lý request đồng thời ở quyết định 7.
 - **File/module dự kiến (đề xuất):** `docs/decisions/, docs/api/`
 - **Dependency:** T00
 - **Các bước:**
   1. Viết mỗi quyết định thành ADR ngắn, nêu ít nhất 2 phương án và trade-off
   2. Vẽ lại sequence login và refresh bằng lời của bạn, so với PH1-D6 và PH1-D10
   3. Viết OpenAPI nháp: paths, schemas, lỗi, bảo mật
-  4. Tự kiểm: cookie Path có khớp đường dẫn refresh đã chọn không?
+  4. Tự kiểm: cookie Path có bao phủ cả refresh và logout không?
 - **Test cases:**
   - Review: mỗi ADR có alternatives và trade-offs
   - Lint OpenAPI không lỗi
@@ -177,7 +177,7 @@ flowchart TB
 - **Lỗi dễ gặp:**
   - Dùng Random thay cho nguồn ngẫu nhiên an toàn
   - Trả refresh token trong body
-  - Cookie Path không khớp đường dẫn refresh
+  - Cookie Path không bao phủ cả refresh và logout
 
 ## T07 — Refresh rotation và reuse detection
 - **Mục tiêu:** Xoay token an toàn, phát hiện reuse và thu hồi family, chịu được race.
@@ -327,7 +327,7 @@ flowchart TB
 - **Các bước:**
   1. Giới hạn riêng `login` và `register` theo IP
   2. Trả 429 problem+json kèm `Retry-After`
-  3. Quyết định và ghi ADR: Redis chết thì chặn hay cho qua cho route này
+  3. Kiểm chứng hành vi trả 503 khi Redis không khả dụng theo [thiết kế T01](07-t01-design.md#ràng-buộc-cho-các-task-tiếp-theo)
   4. Cấu hình ngưỡng bằng biến môi trường
 - **Test cases:**
   - IT: vượt ngưỡng ⇒ 429 có Retry-After
@@ -366,7 +366,7 @@ flowchart TB
 - **Mục tiêu:** Mọi lỗi auth nhất quán và có tài liệu đúng.
 - **Kiến thức cần hiểu:** RFC 7807, OpenAPI, contract test.
 - **Input / Output:** Input: mọi endpoint. Output: spec đầy đủ, lỗi thống nhất.
-- **File/module dự kiến (đề xuất):** `api/exception, docs/api/openapi.yaml`
+- **File/module dự kiến (đề xuất):** `api/exception, docs/api/openapi-phase1.yaml`
 - **Dependency:** T04–T14
 - **Các bước:**
   1. Rà từng endpoint với bảng 12.1 và 12.3
