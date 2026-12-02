@@ -1,0 +1,6 @@
+spring:
+  output:
+    ansi:
+      enabled: DETECT
+  jpa:
+    show-sql: false

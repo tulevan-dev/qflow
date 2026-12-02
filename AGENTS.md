@@ -6,6 +6,7 @@
 - Gateway dùng Spring Cloud Gateway WebFlux, phụ trách routing và xử lý ở biên. Hello dùng Spring MVC và Spring Data JDBC. Giữ logic nghiệp vụ và dữ liệu trong service sở hữu. Các service giao tiếp qua API hoặc event, mỗi service quản lý database, role và lịch sử Flyway riêng. Xem [database ownership](docs/database/ownership.md).
 - Khi thay đổi HTTP API, đồng bộ hợp đồng OpenAPI của phase, implementation và kiểm thử. Giữ định dạng Problem Details và quy tắc truyền `X-Correlation-Id` theo [chuẩn lỗi](docs/api/error-model.md).
 - Giữ nguyên migration đã áp dụng. Đưa thay đổi schema vào migration versioned mới trong module sở hữu. Xem [quy ước Flyway](docs/database/migrations.md).
+- Áp dụng [chuẩn thời gian QFlow](docs/architecture/date-time-standard.md) khi thiết kế hoặc sửa timestamp, deadline, múi giờ, cấu hình runtime và kiểm thử phụ thuộc đồng hồ.
 
 ## Build và kiểm chứng
 

@@ -3,19 +3,24 @@ package com.qflow.identity;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import jakarta.persistence.EntityManager;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.client.RestTestClient;
 import org.springframework.transaction.annotation.Transactional;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-@SpringBootTest
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@ActiveProfiles("test")
 @Testcontainers
 @Transactional
 class IdentityApplicationTests {
@@ -26,7 +31,11 @@ class IdentityApplicationTests {
                     .withDatabaseName("identity_db")
                     .withUsername("identity_app");
 
+    @LocalServerPort private int port;
+
     @Autowired private JdbcTemplate jdbc;
+
+    @Autowired private EntityManager entityManager;
 
     @Test
     void appliesIdentityBaseline() {
@@ -70,6 +79,31 @@ class IdentityApplicationTests {
         assertThatThrownBy(() -> insertRefreshToken(userId, familyId, hash))
                 .isInstanceOf(DuplicateKeyException.class)
                 .hasMessageContaining("uq_refresh_tokens_token_hash");
+    }
+
+    @Test
+    void usesUtcForPostgresSessionAndJpa() {
+        assertThat(jdbc.queryForObject("SHOW TimeZone", String.class)).isEqualTo("UTC");
+        assertThat(
+                        entityManager
+                                .createNativeQuery("SELECT current_setting('TIMEZONE')")
+                                .getSingleResult())
+                .isEqualTo("UTC");
+    }
+
+    @Test
+    void actuatorHealthIsUp() {
+        RestTestClient.bindToServer()
+                .baseUrl("http://localhost:" + port)
+                .build()
+                .get()
+                .uri("/actuator/health")
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .expectBody()
+                .jsonPath("$.status")
+                .isEqualTo("UP");
     }
 
     private void insertUser(UUID id, String email) {

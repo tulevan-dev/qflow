@@ -8,7 +8,9 @@ services:
       context: ./postgres
     image: qflow-postgres:16
     pull_policy: build
+    command: ["postgres", "-c", "timezone=UTC", "-c", "log_timezone=UTC"]
     environment:
+      TZ: UTC
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Required}
       POSTGRES_DB: postgres
@@ -29,6 +31,8 @@ services:
   redis:
     image: redis:7-alpine
     command: ["redis-server", "--appendonly", "yes"]
+    environment:
+      TZ: UTC
     volumes:
       - redis_data:/data
     healthcheck:
@@ -43,6 +47,7 @@ services:
     image: apache/kafka:3.9.2
     hostname: kafka
     environment:
+      TZ: UTC
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
       KAFKA_CONTROLLER_QUORUM_VOTERS: "1@kafka:9093"
@@ -74,6 +79,7 @@ services:
       args:
         MODULE: hello
     environment:
+      TZ: UTC
       SERVER_PORT: 8081
       LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
       SPRING_MAIN_BANNER_MODE: "off"
@@ -100,6 +106,7 @@ services:
       args:
         MODULE: identity
     environment:
+      TZ: UTC
       SERVER_PORT: 8082
       LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
       SPRING_MAIN_BANNER_MODE: "off"
@@ -126,6 +133,7 @@ services:
       args:
         MODULE: gateway
     environment:
+      TZ: UTC
       SERVER_PORT: 8080
       HELLO_SERVICE_URL: http://hello:8081
       LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs

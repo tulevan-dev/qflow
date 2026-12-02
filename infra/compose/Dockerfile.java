@@ -20,4 +20,4 @@ WORKDIR /app
 
 COPY --from=build /tmp/app.jar app.jar
 
-ENTRYPOINT ["java", "-jar", "/app/app.jar"]
+ENTRYPOINT ["java", "-Duser.timezone=UTC", "-jar", "/app/app.jar"]
