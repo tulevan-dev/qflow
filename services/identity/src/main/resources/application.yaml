@@ -48,3 +48,8 @@ management:
     web:
       exposure:
         include: health
+
+qflow:
+  identity:
+    password:
+      bcrypt-cost: ${IDENTITY_BCRYPT_COST:12}
