@@ -47,3 +47,68 @@ jobs:
           path: '**/target/surefire-reports/*'
           if-no-files-found: ignore
           retention-days: 7
+
+  notify-telegram:
+    name: Notify Telegram of CI result
+    needs: build-and-test
+    if: >-
+      ${{ always()
+          && (needs.build-and-test.result == 'success' || needs.build-and-test.result == 'failure')
+          && github.actor != 'dependabot[bot]'
+          && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    continue-on-error: true
+    steps:
+      - name: Send CI result to Telegram
+        env:
+          CI_RESULT: ${{ needs.build-and-test.result }}
+          CI_COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          CI_PR_NUMBER: ${{ github.event.pull_request.number }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        shell: python
+        run: |
+          import http.client
+          import json
+          import os
+
+          for secret in ("TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"):
+              if not os.environ.get(secret, "").strip():
+                  raise SystemExit(f"Missing repository secret: {secret}")
+
+          result = "✅ PASS" if os.environ["CI_RESULT"] == "success" else "❌ FAIL"
+          repo = os.environ["GITHUB_REPOSITORY"]
+          branch = os.environ.get("GITHUB_HEAD_REF") or os.environ["GITHUB_REF_NAME"]
+          sha = os.environ["CI_COMMIT_SHA"][:7]
+          run_url = f"{os.environ['GITHUB_SERVER_URL']}/{repo}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
+          lines = [f"{result} · QFlow CI", f"Repo: {repo}", f"Nhánh: {branch}"]
+          if pr_number := os.environ.get("CI_PR_NUMBER"):
+              lines.append(f"PR: #{pr_number}")
+          lines.extend((f"Commit: {sha}", f"Xem log: {run_url}"))
+
+          body = json.dumps({
+              "chat_id": os.environ["TELEGRAM_CHAT_ID"].strip(),
+              "text": "\n".join(lines),
+              "link_preview_options": {"is_disabled": True},
+          })
+          token = os.environ["TELEGRAM_BOT_TOKEN"].strip()
+          connection = http.client.HTTPSConnection("api.telegram.org", timeout=20)
+          try:
+              connection.request(
+                  "POST", f"/bot{token}/sendMessage", body=body,
+                  headers={"Content-Type": "application/json"},
+              )
+              response = connection.getresponse()
+              if not 200 <= response.status < 300:
+                  raise SystemExit(f"Telegram sendMessage failed (HTTP {response.status}).")
+              result = json.loads(response.read())
+          except (OSError, http.client.HTTPException, ValueError):
+              raise SystemExit("Telegram request failed or returned invalid JSON.") from None
+          finally:
+              connection.close()
+
+          if not isinstance(result, dict) or result.get("ok") is not True:
+              raise SystemExit("Telegram rejected the CI notification.")
+          print("Telegram accepted the CI notification.")
