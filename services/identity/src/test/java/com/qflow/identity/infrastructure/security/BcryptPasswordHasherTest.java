@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 
 class BcryptPasswordHasherTest {
 
-    private final BcryptPasswordHasher hasher = new BcryptPasswordHasher(12);
+    private final BcryptPasswordHasher hasher = new BcryptPasswordHasher();
 
     @Test
     void generatesDifferentSaltedHashesForSamePasswordAndVerifiesCorrectly() {
@@ -16,7 +16,6 @@ class BcryptPasswordHasherTest {
         String firstHash = hasher.hash(raw);
         String secondHash = hasher.hash(raw);
 
-        assertThat(hasher.getCost()).isEqualTo(12);
         assertThat(firstHash).startsWith("$2a$12$");
         assertThat(secondHash).startsWith("$2a$12$");
         assertThat(firstHash).isNotEqualTo(secondHash);
@@ -35,9 +34,7 @@ class BcryptPasswordHasherTest {
     }
 
     @Test
-    void rejectsInvalidCostAndInvalidInputsSafely() {
-        assertThatThrownBy(() -> new BcryptPasswordHasher(11))
-                .isInstanceOf(IllegalArgumentException.class);
+    void rejectsInvalidInputsSafely() {
         assertThatThrownBy(() -> hasher.hash("too-short"))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> hasher.hash("a".repeat(73)))

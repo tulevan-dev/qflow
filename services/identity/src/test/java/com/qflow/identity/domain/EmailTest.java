@@ -31,7 +31,12 @@ class EmailTest {
                 "user@.example.com",
                 "user@example.com.",
                 "a b@example.com",
-                "a@@example.com"
+                "a@@example.com",
+                ".a@example.com",
+                "a.@example.com",
+                "a..b@example.com",
+                "user@-example.com",
+                "user@example-.com"
             })
     void rejectsInvalidFormats(String candidate) {
         assertThatThrownBy(() -> Email.of(candidate)).isInstanceOf(IllegalArgumentException.class);
@@ -40,8 +45,15 @@ class EmailTest {
     @Test
     void rejectsEmailExceeding254Characters() {
         String local = "a".repeat(64);
-        String domain = "b".repeat(186) + ".com";
+        String domain = "b".repeat(63) + "." + "c".repeat(63) + "." + "d".repeat(59) + ".com";
         assertThatThrownBy(() -> Email.of(local + "@" + domain))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("254");
+    }
+
+    @Test
+    void rejectsDomainLabelExceeding63Characters() {
+        assertThatThrownBy(() -> Email.of("user@" + "a".repeat(64) + ".com"))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 }

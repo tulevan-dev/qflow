@@ -1,5 +1,7 @@
 package com.qflow.identity.domain;
 
+import java.nio.CharBuffer;
+import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
@@ -12,7 +14,7 @@ public final class PasswordPolicy {
     public static final int MAX_UTF8_BYTES = 72;
 
     private static final String POLICY_MESSAGE =
-            "Password must be at least "
+            "Password must contain valid Unicode, with at least "
                     + MIN_CODE_POINTS
                     + " Unicode code points and at most "
                     + MAX_UTF8_BYTES
@@ -25,14 +27,23 @@ public final class PasswordPolicy {
     }
 
     public static boolean isValid(String rawPassword) {
-        if (rawPassword == null) {
+        if (rawPassword == null || rawPassword.length() > MAX_UTF8_BYTES) {
             return false;
         }
         int codePoints = rawPassword.codePointCount(0, rawPassword.length());
         if (codePoints < MIN_CODE_POINTS) {
             return false;
         }
-        int utf8Bytes = rawPassword.getBytes(StandardCharsets.UTF_8).length;
-        return utf8Bytes <= MAX_UTF8_BYTES;
+        try {
+            // The encoder reports malformed input, including unpaired surrogates.
+            int utf8Bytes =
+                    StandardCharsets.UTF_8
+                            .newEncoder()
+                            .encode(CharBuffer.wrap(rawPassword))
+                            .remaining();
+            return utf8Bytes <= MAX_UTF8_BYTES;
+        } catch (CharacterCodingException ex) {
+            return false;
+        }
     }
 }

@@ -36,6 +36,12 @@ class PasswordPolicyTest {
     }
 
     @Test
+    void rejectsMalformedUnicode() {
+        assertThat(PasswordPolicy.isValid("a".repeat(15) + Character.MIN_HIGH_SURROGATE)).isFalse();
+        assertThat(PasswordPolicy.isValid("a".repeat(15) + Character.MIN_LOW_SURROGATE)).isFalse();
+    }
+
+    @Test
     void rejectsPasswordsExceeding72Utf8BytesAndDoesNotLeakSecretInMessage() {
         String multiByteOver72 = "ệ".repeat(25);
         assertThat(multiByteOver72.length()).isEqualTo(25);

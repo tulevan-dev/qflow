@@ -7,8 +7,19 @@ import java.util.regex.Pattern;
 public record Email(String value) {
 
     public static final int MAX_LENGTH = 254;
+    private static final String LOCAL_ATOM = "[a-z0-9!#$%&'*+/=?^_`{|}~-]+";
+    private static final String DOMAIN_LABEL = "[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?";
     private static final Pattern EMAIL_PATTERN =
-            Pattern.compile("^[a-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[a-z0-9-]+(\\.[a-z0-9-]+)+$");
+            Pattern.compile(
+                    "(?=[^@]{1,64}@)"
+                            + LOCAL_ATOM
+                            + "(?:\\."
+                            + LOCAL_ATOM
+                            + ")*@"
+                            + DOMAIN_LABEL
+                            + "(?:\\."
+                            + DOMAIN_LABEL
+                            + ")+");
 
     public Email {
         if (value == null) {
