@@ -25,6 +25,9 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Check agent skills are in sync
+        run: python3 tools/skills/sync_skills.py --check
+
       - name: Set up Java 21 and Maven cache
         id: java
         uses: actions/setup-java@v6

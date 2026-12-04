@@ -16,8 +16,8 @@
 
 ## Cách dùng skill
 
-- Dùng tài liệu và mã nguồn QFlow làm nguồn chuẩn. Superpowers hỗ trợ quy trình khi phù hợp với yêu cầu. ECC hỗ trợ tra cứu Java và Spring Boot, với ví dụ được đối chiếu theo module và phiên bản trong POM.
-- Các skill QFlow trong `.agents/skills/` hướng dẫn thay đổi kiến trúc, migration, review, testing, Git và triển khai task. Áp dụng hướng dẫn theo phần việc thực tế.
-
-- Superpowers và ba skill ECC được lưu trong `.agents/skills/` của repo để dùng chung khi clone. Có thể gọi trực tiếp theo tên skill, ví dụ `systematic-debugging` hoặc `springboot-tdd`. Với Superpowers, các tham chiếu dạng `superpowers:<tên>` trỏ đến skill cùng tên trong `.agents/skills/superpowers/`. Khi cần dùng quy trình Superpowers, đọc `using-superpowers` trong bộ skill này.
-- Nguồn vendored gồm [Superpowers v7.0.1](https://github.com/obra/superpowers/tree/2ce8aa15d05bd57213e6f746f953aafb7ded7a8b/skills) và [ECC](https://github.com/affaan-m/ECC/tree/4adeee6732a12d1540f49a4d50a38ce8c97f9a53/skills). Giấy phép nằm cùng từng bộ.
+- Thứ tự ưu tiên: tài liệu và mã nguồn QFlow, rồi skill `qflow-*`, rồi skill cộng đồng. Khi skill cộng đồng mâu thuẫn với QFlow, làm theo QFlow. Ví dụ: repo dùng Spring Data JDBC nên chuyển ví dụ JPA sang JDBC, migration theo `qflow-flyway`, kiểm thử theo `qflow-testing`.
+- Các skill `qflow-*` hướng dẫn thay đổi kiến trúc, migration, review, testing, Git và triển khai task. Superpowers hỗ trợ quy trình (brainstorming, plan, TDD, debugging, review). Các skill Spring Boot 4, PostgreSQL, observability, CI/CD và frontend hỗ trợ tra cứu, với ví dụ được đối chiếu theo module và phiên bản trong POM.
+- Mọi skill nằm phẳng trong `.agents/skills/<tên>/SKILL.md`, là nguồn chuẩn cho Codex và Antigravity. Claude Code chỉ đọc `.claude/skills/`, là bản sao do script tạo. Chỉ sửa skill trong `.agents/skills/`, sau đó chạy `python tools/skills/sync_skills.py`. CI chạy `python tools/skills/sync_skills.py --check` để chặn hai thư mục lệch nhau.
+- Với Superpowers, tham chiếu dạng `superpowers:<tên>` trỏ đến skill `<tên>` trong `.agents/skills/`. Khi cần dùng quy trình Superpowers, đọc `using-superpowers`.
+- Nguồn, phiên bản, giấy phép và cách cập nhật từng skill vendored nằm trong [SOURCES.md](.agents/skills/SOURCES.md). Mỗi skill vendored giữ file `LICENSE` của bộ gốc.
