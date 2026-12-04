@@ -155,6 +155,23 @@ class AuthControllerTests {
     }
 
     @Test
+    void rejectsNumericPasswordWith400ValidationProblem() throws Exception {
+        when(registerUser.register(EMAIL, "123456789012345"))
+                .thenReturn(User.register(ID, Email.of(EMAIL), HASH, NOW));
+
+        register(
+                        """
+                        {"email":"%s","password":123456789012345}
+                        """
+                                .formatted(EMAIL))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(header().exists(HEADER))
+                .andExpect(jsonPath("$.type").value(VALIDATION_PROBLEM));
+        verifyNoInteractions(registerUser);
+    }
+
+    @Test
     void malformedJsonReturns400() throws Exception {
         register("{")
                 .andExpect(status().isBadRequest())
