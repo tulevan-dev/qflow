@@ -1,25 +1,13 @@
 package com.qflow.identity.domain;
 
 import java.util.Locale;
-import java.util.regex.Pattern;
+import org.apache.commons.validator.routines.EmailValidator;
 
-/** Normalized email address value object. */
+/** Normalized email address value object backed by Apache Commons Validator. */
 public record Email(String value) {
 
     public static final int MAX_LENGTH = 254;
-    private static final String LOCAL_ATOM = "[a-z0-9!#$%&'*+/=?^_`{|}~-]+";
-    private static final String DOMAIN_LABEL = "[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?";
-    private static final Pattern EMAIL_PATTERN =
-            Pattern.compile(
-                    "(?=[^@]{1,64}@)"
-                            + LOCAL_ATOM
-                            + "(?:\\."
-                            + LOCAL_ATOM
-                            + ")*@"
-                            + DOMAIN_LABEL
-                            + "(?:\\."
-                            + DOMAIN_LABEL
-                            + ")+");
+    private static final EmailValidator VALIDATOR = EmailValidator.getInstance(false, false);
 
     public Email {
         if (value == null) {
@@ -30,7 +18,7 @@ public record Email(String value) {
             throw new IllegalArgumentException(
                     "Email must be between 1 and " + MAX_LENGTH + " characters.");
         }
-        if (!EMAIL_PATTERN.matcher(normalized).matches()) {
+        if (!isValidNormalized(normalized)) {
             throw new IllegalArgumentException("Email format is invalid.");
         }
         value = normalized;
@@ -38,6 +26,27 @@ public record Email(String value) {
 
     public static Email of(String raw) {
         return new Email(raw);
+    }
+
+    /** Returns true when {@code raw} normalizes to an accepted email address. */
+    public static boolean isValid(String raw) {
+        if (raw == null) {
+            return false;
+        }
+        String normalized = raw.trim().toLowerCase(Locale.ROOT);
+        return !normalized.isEmpty()
+                && normalized.length() <= MAX_LENGTH
+                && isValidNormalized(normalized);
+    }
+
+    private static boolean isValidNormalized(String normalized) {
+        int atIndex = normalized.lastIndexOf('@');
+        if (atIndex < 0
+                || atIndex + 1 >= normalized.length()
+                || normalized.charAt(atIndex + 1) == '[') {
+            return false;
+        }
+        return VALIDATOR.isValid(normalized);
     }
 
     @Override

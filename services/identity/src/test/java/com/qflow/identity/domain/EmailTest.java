@@ -17,6 +17,7 @@ class EmailTest {
         assertThat(email.value()).isEqualTo("alice.nguyen+vip@example.com");
         assertThat(email).isEqualTo(Email.of("alice.nguyen+vip@example.com"));
         assertThat(Email.of("ADMIN@QFLOW.VN")).isEqualTo(Email.of("admin@qflow.vn"));
+        assertThat(Email.isValid("  Alice.Nguyen+VIP@Example.COM  ")).isTrue();
     }
 
     @ParameterizedTest
@@ -28,6 +29,7 @@ class EmailTest {
                 "@example.com",
                 "user@",
                 "user@localhost",
+                "user@[127.0.0.1]",
                 "user@.example.com",
                 "user@example.com.",
                 "a b@example.com",
@@ -39,6 +41,14 @@ class EmailTest {
                 "user@example-.com"
             })
     void rejectsInvalidFormats(String candidate) {
+        assertThat(Email.isValid(candidate)).isFalse();
+        assertThatThrownBy(() -> Email.of(candidate)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void rejectsLocalPartExceeding64Characters() {
+        String candidate = "a".repeat(65) + "@example.com";
+        assertThat(Email.isValid(candidate)).isFalse();
         assertThatThrownBy(() -> Email.of(candidate)).isInstanceOf(IllegalArgumentException.class);
     }
 
