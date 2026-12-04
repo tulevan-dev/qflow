@@ -1,0 +1,13 @@
+package com.qflow.identity.api.dto;
+
+import com.qflow.identity.domain.Role;
+import com.qflow.identity.domain.User;
+import java.util.Set;
+import java.util.UUID;
+
+public record RegisterResponse(UUID id, String email, Set<Role> roles) {
+
+    public static RegisterResponse from(User user) {
+        return new RegisterResponse(user.getId(), user.getEmail().value(), user.getRoles());
+    }
+}
