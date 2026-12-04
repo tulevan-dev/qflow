@@ -1,4 +1,4 @@
-package com.qflow.identity.api.error;
+package com.qflow.identity.domain;
 
 /** Signals a registration conflict when an email is already in use. */
 public class EmailAlreadyRegisteredException extends RuntimeException {

@@ -17,6 +17,9 @@ spring:
     driver-class-name: org.postgresql.Driver
     hikari:
       connection-init-sql: "SET TIME ZONE 'UTC'"
+      data-source-properties:
+        # PostgreSQL error details can contain submitted email addresses.
+        logServerErrorDetail: false
 
   jpa:
     open-in-view: false

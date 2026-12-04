@@ -1,5 +1,6 @@
 package com.qflow.identity.api.error;
 
+import com.qflow.identity.domain.EmailAlreadyRegisteredException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.ArrayList;
 import java.util.List;
