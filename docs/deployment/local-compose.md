@@ -11,9 +11,27 @@ docker compose --env-file .env -f infra/compose/compose.yml ps
 | --- | --- |
 | Gateway | `127.0.0.1:8080` trên máy host |
 | Hello | `hello:8081` trong mạng Compose |
+| Identity | `identity:8082` trong mạng Compose |
 | PostgreSQL | `127.0.0.1:15432` trên host và `postgres:5432` trong mạng Compose |
 | Redis | `redis:6379` trong mạng Compose |
 | Kafka KRaft | `kafka:19092` trong mạng Compose |
+
+## Chạy từng service ngoài container (UTC JVM)
+
+Theo [chuẩn thời gian QFlow](../architecture/date-time-standard.md), luôn cố định timezone UTC cho JVM khi chạy local ngoài Compose:
+
+- **IDE (IntelliJ / VS Code):** thêm VM option `-Duser.timezone=UTC`.
+- **Maven Wrapper (`spring-boot:run`):** thêm `"-Dspring-boot.run.jvmArguments=-Duser.timezone=UTC"`, ví dụ:
+
+```powershell
+.\mvnw.cmd -pl services/identity spring-boot:run "-Dspring-boot.run.jvmArguments=-Duser.timezone=UTC"
+```
+
+- **Chạy JAR trực tiếp:**
+
+```bash
+java -Duser.timezone=UTC -jar <app.jar>
+```
 
 Kiểm tra Gateway và đường gọi tới Hello. Trên Windows, dùng `curl.exe`.
 
