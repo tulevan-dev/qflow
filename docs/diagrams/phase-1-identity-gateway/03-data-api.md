@@ -129,7 +129,7 @@ OpenAPI liệt kê thêm lỗi 415 cho endpoint nhận JSON và các lỗi upstr
 ### 12.2 Validation (ĐỀ XUẤT)
 | Trường | Quy tắc |
 |---|---|
-| `email` | định dạng hợp lệ, độ dài tối đa hợp lý, chuẩn hóa lower-case trước khi lưu và so sánh |
+| `email` | định dạng hợp lệ, chỉ ký tự ASCII (tên miền quốc tế dùng dạng punycode), tối đa 254 ký tự, chuẩn hóa trim và lower-case trước khi lưu và so sánh |
 | `password` | tối thiểu 15 Unicode code point, tối đa 72 byte UTF-8, giữ nguyên giá trị đầu vào |
 | `orgName` | không rỗng, độ dài tối đa, chống HTML/script khi hiển thị về sau |
 | `roles[]` | chỉ nhận giá trị hợp lệ; không cho `GUEST`, `SYSTEM` |

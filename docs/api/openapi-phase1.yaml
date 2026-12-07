@@ -487,6 +487,7 @@ components:
           type: string
           format: email
           maxLength: 254
+          description: ASCII only. International domains use punycode. The server trims surrounding whitespace and lower-cases the address.
         password:
           type: string
           format: password

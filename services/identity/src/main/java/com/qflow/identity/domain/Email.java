@@ -3,7 +3,7 @@ package com.qflow.identity.domain;
 import java.util.Locale;
 import org.apache.commons.validator.routines.EmailValidator;
 
-/** Normalized email address value object backed by Apache Commons Validator. */
+/** Normalized ASCII email address. International domains must use their ASCII (punycode) form. */
 public record Email(String value) {
 
     public static final int MAX_LENGTH = 254;
@@ -13,15 +13,15 @@ public record Email(String value) {
         if (value == null) {
             throw new IllegalArgumentException("Email must not be null.");
         }
-        String normalized = value.trim().toLowerCase(Locale.ROOT);
-        if (normalized.isEmpty() || normalized.length() > MAX_LENGTH) {
+        String trimmed = value.trim();
+        if (trimmed.isEmpty() || trimmed.length() > MAX_LENGTH) {
             throw new IllegalArgumentException(
                     "Email must be between 1 and " + MAX_LENGTH + " characters.");
         }
-        if (!isValidNormalized(normalized)) {
+        if (!isWellFormed(trimmed)) {
             throw new IllegalArgumentException("Email format is invalid.");
         }
-        value = normalized;
+        value = trimmed.toLowerCase(Locale.ROOT);
     }
 
     public static Email of(String raw) {
@@ -33,20 +33,20 @@ public record Email(String value) {
         if (raw == null) {
             return false;
         }
-        String normalized = raw.trim().toLowerCase(Locale.ROOT);
-        return !normalized.isEmpty()
-                && normalized.length() <= MAX_LENGTH
-                && isValidNormalized(normalized);
+        String trimmed = raw.trim();
+        return !trimmed.isEmpty() && trimmed.length() <= MAX_LENGTH && isWellFormed(trimmed);
     }
 
-    private static boolean isValidNormalized(String normalized) {
-        int atIndex = normalized.lastIndexOf('@');
-        if (atIndex < 0
-                || atIndex + 1 >= normalized.length()
-                || normalized.charAt(atIndex + 1) == '[') {
+    private static boolean isWellFormed(String trimmed) {
+        // Check before lower-casing: some non-ASCII letters lower-case to ASCII.
+        if (trimmed.chars().anyMatch(ch -> ch > 127)) {
             return false;
         }
-        return VALIDATOR.isValid(normalized);
+        int atIndex = trimmed.lastIndexOf('@');
+        if (atIndex < 0 || atIndex + 1 >= trimmed.length() || trimmed.charAt(atIndex + 1) == '[') {
+            return false;
+        }
+        return VALIDATOR.isValid(trimmed);
     }
 
     @Override

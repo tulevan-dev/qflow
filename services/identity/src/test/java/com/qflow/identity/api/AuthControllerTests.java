@@ -118,6 +118,9 @@ class AuthControllerTests {
                 """,
                 """
                 {"email":null,"password":"controller-test password"}
+                """,
+                """
+                {"email":"josé@example.com","password":"controller-test password"}
                 """
             })
     void rejectsInvalidInputWith400ValidationProblem(String body) throws Exception {
