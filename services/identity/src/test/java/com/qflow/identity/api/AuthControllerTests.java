@@ -167,7 +167,8 @@ class AuthControllerTests {
                 .andExpect(status().isBadRequest())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(header().exists(HEADER))
-                .andExpect(jsonPath("$.type").value(VALIDATION_PROBLEM));
+                .andExpect(jsonPath("$.type").value(VALIDATION_PROBLEM))
+                .andExpect(jsonPath("$.correlationId").isNotEmpty());
         verifyNoInteractions(registerUser);
     }
 
