@@ -80,11 +80,10 @@ public class IdentityExceptionHandler extends ResponseEntityExceptionHandler {
             HttpStatusCode status,
             WebRequest request) {
         HttpServletRequest servletRequest = ((ServletWebRequest) request).getRequest();
+        // Spring may supply its own body, which lacks the correlation ID and can echo input.
         ProblemDetail problem =
-                body instanceof ProblemDetail existing
-                        ? existing
-                        : IdentityProblemDetails.create(
-                                status, servletRequest.getRequestURI(), servletRequest);
+                IdentityProblemDetails.create(
+                        status, servletRequest.getRequestURI(), servletRequest);
         if (status.value() == 400) {
             populateBadRequestDetails(ex, problem);
         }
@@ -111,8 +110,12 @@ public class IdentityExceptionHandler extends ResponseEntityExceptionHandler {
         problem.setType(IdentityProblemDetails.problemUri(slug));
         problem.setTitle("Conflict");
         problem.setDetail(detail);
-        return handleExceptionInternal(
-                ex, problem, HttpHeaders.EMPTY, HttpStatus.CONFLICT, request);
+        return super.handleExceptionInternal(
+                ex,
+                problem,
+                IdentityProblemDetails.headers(HttpHeaders.EMPTY, servletRequest),
+                HttpStatus.CONFLICT,
+                request);
     }
 
     private void populateBadRequestDetails(Exception ex, ProblemDetail problem) {

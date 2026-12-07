@@ -45,6 +45,32 @@ class EmailTest {
         assertThatThrownBy(() -> Email.of(candidate)).isInstanceOf(IllegalArgumentException.class);
     }
 
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                " user@example.com",
+                "user@example.com ",
+                "josé@example.com",
+                "josé@example.com",
+                "user@münchen.de",
+                // The Kelvin sign lower-cases to ASCII 'k'.
+                "Kelvin@example.com"
+            })
+    void rejectsNonAsciiAddresses(String candidate) {
+        assertThat(Email.isValid(candidate)).isFalse();
+        assertThatThrownBy(() -> Email.of(candidate)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void rejectsUnpairedSurrogate() {
+        assertThat(Email.isValid(Character.MIN_HIGH_SURROGATE + "x@example.com")).isFalse();
+    }
+
+    @Test
+    void acceptsInternationalDomainInAsciiForm() {
+        assertThat(Email.of("User@XN--MNCHEN-3YA.de").value()).isEqualTo("user@xn--mnchen-3ya.de");
+    }
+
     @Test
     void rejectsLocalPartExceeding64Characters() {
         String candidate = "a".repeat(65) + "@example.com";

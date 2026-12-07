@@ -22,6 +22,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
+import org.springframework.http.converter.HttpMessageNotWritableException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -89,6 +90,7 @@ class IdentityProblemDetailsTests {
                 .andExpect(result -> {
                     String headerId = result.getResponse().getHeader(HEADER);
                     assertThat(UUID.fromString(headerId).toString()).isEqualTo(headerId);
+                    jsonPath("$.correlationId").value(headerId).match(result);
                 });
     }
 
@@ -122,6 +124,18 @@ class IdentityProblemDetailsTests {
                 .doesNotContain("SELECT", "users", "IllegalStateException");
     }
 
+    @Test
+    void keepsProblemContractWhenSpringSuppliesServerErrorBody() throws Exception {
+        mockMvc.perform(get("/test/not-writable").header(HEADER, CORRELATION_ID))
+                .andExpect(status().isInternalServerError())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(header().string(HEADER, CORRELATION_ID))
+                .andExpect(
+                        jsonPath("$.type")
+                                .value("https://qflow.local/problems/internal-server-error"))
+                .andExpect(jsonPath("$.correlationId").value(CORRELATION_ID));
+    }
+
     @RestController
     static class TestController {
 
@@ -132,6 +146,11 @@ class IdentityProblemDetailsTests {
         void emailConflict() {
             throw new DataIntegrityViolationException(
                     "duplicate key value violates unique constraint \"ux_users_email_lower\"");
+        }
+
+        @GetMapping("/test/not-writable")
+        void notWritable() {
+            throw new HttpMessageNotWritableException("Could not write response");
         }
 
         @GetMapping("/test/unexpected")
