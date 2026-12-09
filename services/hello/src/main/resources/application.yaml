@@ -27,8 +27,12 @@ spring:
     table: flyway_schema_history
     baseline-on-migrate: false
     validate-on-migrate: true
+    out-of-order: false
     validate-migration-naming: true
     clean-disabled: true
+    postgresql:
+      # Session lock lets CREATE INDEX CONCURRENTLY finish instead of waiting on Flyway.
+      transactional-lock: false
 
   sql:
     init:

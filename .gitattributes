@@ -13,6 +13,10 @@ mvnw text eol=lf
 *.yaml text
 *.xml text
 *.properties text
+
+# SQL, including Flyway migrations: same bytes on every OS for migration checks
+*.sql text eol=lf
+
 # Skill scripts kept executable across Windows and Unix checkouts
 .agents/skills/*/scripts/* text eol=lf
 .claude/skills/*/scripts/* text eol=lf
