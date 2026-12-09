@@ -19,7 +19,7 @@ jobs:
   build-and-test:
     name: Build and test
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
 
     steps:
       - name: Checkout
@@ -69,6 +69,43 @@ jobs:
         with:
           name: surefire-reports
           path: '**/target/surefire-reports/*'
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Start PostgreSQL and Identity for Bruno
+        env:
+          SERVER_ADDRESS: 127.0.0.1
+        run: |
+          POSTGRES_ADMIN_PASSWORD=$(openssl rand -hex 24)
+          HELLO_DB_PASSWORD=$(openssl rand -hex 24)
+          IDENTITY_DB_PASSWORD=$(openssl rand -hex 24)
+          export POSTGRES_ADMIN_PASSWORD HELLO_DB_PASSWORD IDENTITY_DB_PASSWORD
+
+          mkdir -p "$RUNNER_TEMP/qflow-bruno"
+          docker compose -f infra/compose/compose.yml up -d --wait --wait-timeout 120 postgres
+          # The temporary server used for database initialization only listens on a Unix socket.
+          docker compose -f infra/compose/compose.yml exec -T postgres timeout 30s sh -c \
+            'until pg_isready -q -h 127.0.0.1; do sleep 1; done'
+
+          java -Duser.timezone=UTC -jar services/identity/target/identity-*.jar \
+            > "$RUNNER_TEMP/qflow-bruno/identity.log" 2>&1 &
+          curl --fail --silent --show-error --retry 30 --retry-connrefused \
+            --retry-delay 2 --retry-max-time 60 --max-time 5 \
+            http://127.0.0.1:8082/actuator/health
+
+      - name: Run Bruno API tests
+        uses: usebruno/bruno-cli-action@104e180c2e7219a915dc48b6979ddbafe0940fcd # v1.0.0
+        with:
+          bru-version: '4.4.0'
+          working-directory: api-tests/QFlow API Tests
+          command: run -r identity --env local --exclude-tags planned --reporter-junit "$RUNNER_TEMP/qflow-bruno/junit.xml"
+
+      - name: Upload Bruno reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: bruno-reports
+          path: ${{ runner.temp }}/qflow-bruno/
           if-no-files-found: ignore
           retention-days: 7
 

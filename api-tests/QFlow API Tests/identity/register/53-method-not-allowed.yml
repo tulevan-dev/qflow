@@ -1,0 +1,21 @@
+info:
+  name: "405 GET on register"
+  type: http
+  seq: 53
+
+http:
+  method: GET
+  url: "{{identityBaseUrl}}/api/v1/auth/register"
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test('405 Method Not Allowed', () => expect(res.getStatus()).to.equal(405));
+        test('Allow header lists POST', () => expect(res.getHeader('allow')).to.equal('POST'));
+        test('method-not-allowed problem', () => {
+          expect(res.getBody().type).to.equal('https://qflow.local/problems/method-not-allowed');
+        });
+
+settings:
+  encodeUrl: true

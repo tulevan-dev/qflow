@@ -1,0 +1,55 @@
+info:
+  name: "201 echoes a valid X-Correlation-Id"
+  type: http
+  seq: 10
+
+http:
+  method: POST
+  url: "{{identityBaseUrl}}/api/v1/auth/register"
+  headers:
+    - name: Content-Type
+      value: "application/json"
+    - name: Accept
+      value: "application/json"
+  body:
+    type: json
+    data: |-
+      {
+        "email": "{{email}}",
+        "password": "{{testPassword}}"
+      }
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const unique = `${Date.now()}.${Math.floor(Math.random() * 1e9)}`;
+        bru.setVar('email', `qa.${unique}@example.com`);
+
+        const hex = (n) => Array.from({ length: n }, () => Math.floor(Math.random() * 16).toString(16)).join('');
+        const id = `${hex(8)}-${hex(4)}-4${hex(3)}-a${hex(3)}-${hex(12)}`;
+        bru.setVar('sentCorrelationId', id);
+        req.setHeader('X-Correlation-Id', id);
+    - type: tests
+      code: |-
+        const body = res.getBody();
+        test('201 Created', () => expect(res.getStatus()).to.equal(201));
+        test('Content-Type is application/json', () => {
+          expect(res.getHeader('content-type')).to.match(/^application\/json/);
+        });
+        test('body matches RegisteredUser (id, email, roles) only', () => {
+          expect(body).to.have.all.keys('id', 'email', 'roles');
+          expect(body.id).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+          expect(body.roles).to.deep.equal(['ATTENDEE']);
+        });
+        test('response never exposes password or hash', () => {
+          const raw = JSON.stringify(body);
+          expect(raw).to.not.match(/password|\$2[aby]\$/i);
+        });
+
+        test('response header repeats the client correlation id', () => {
+          expect(res.getHeader('x-correlation-id')).to.equal(bru.getVar('sentCorrelationId'));
+        });
+
+settings:
+  encodeUrl: true

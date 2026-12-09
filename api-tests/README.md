@@ -1,0 +1,57 @@
+# QFlow API Tests (Bruno)
+
+Collection Bruno (định dạng OpenCollection YAML, Bruno CLI 4.4+) kiểm thử HTTP API của Identity Service theo source hiện tại và [hợp đồng Phase 1](../docs/api/openapi-phase1.yaml).
+
+## Cấu trúc
+
+| Thư mục | Nội dung |
+| --- | --- |
+| `QFlow API Tests/opencollection.yml` | Auth mặc định `Bearer {{accessToken}}` và test contract chung cho mọi response: `X-Correlation-Id` là UUID, lỗi dùng `application/problem+json`, Problem Details có `type`, `title`, `status`, `correlationId` khớp header. |
+| `environments/local.yml` | `identityBaseUrl`, `testPassword` (giá trị test) và `accessToken` (secret, truyền qua `--env-var`). |
+| `identity/health` | `GET /actuator/health`. |
+| `identity/register` | `POST /api/v1/auth/register`: thành công, thất bại và edge case. |
+| `identity/errors` | 404 và xử lý `X-Correlation-Id` trên đường dẫn không tồn tại. |
+| `identity/planned` | Tag `planned`: login và `/api/v1/users/me` có trong OpenAPI nhưng chưa được triển khai. Mặc định loại khỏi lần chạy. |
+
+Mỗi request tự tạo email duy nhất (`qa.<timestamp>.<random>@example.com`), nên có thể chạy lặp lại và chạy riêng từng file. Test 409 tự đăng ký email trước bằng `bru.sendRequest`.
+
+## Chạy local
+
+1. Chạy PostgreSQL theo [hướng dẫn Compose](../docs/deployment/local-compose.md):
+
+   ```powershell
+   docker compose --env-file .env -f infra/compose/compose.yml up -d --wait postgres
+   ```
+
+2. Chạy Identity trên host (cổng 8082). Compose không publish cổng của Identity và Gateway chưa có route tới Identity, nên Bruno gọi thẳng service:
+
+   ```powershell
+   .\mvnw.cmd -pl services/identity spring-boot:run "-Dspring-boot.run.jvmArguments=-Duser.timezone=UTC"
+   ```
+
+   Nạp `IDENTITY_DB_PASSWORD` (và các biến DB khác) từ `.env` vào môi trường trước khi chạy.
+
+3. Chạy collection từ thư mục `api-tests/QFlow API Tests`:
+
+   ```powershell
+   bru run -r identity --env local --exclude-tags planned
+   ```
+
+   Chạy nhóm planned khi Identity đã có login và JWT:
+
+   ```powershell
+   bru run -r identity/planned --env local --tags planned
+   ```
+
+   Truyền token có sẵn bằng `--env-var accessToken=<token>`. Request login trong nhóm planned tự ghi `accessToken` sau khi đăng nhập thành công.
+
+Thêm `--reporter-junit results.xml` hoặc `--reporter-html results.html` khi cần báo cáo dạng file.
+
+## Chạy trên CI
+
+[Workflow CI](../.github/workflows/ci.yml) chạy collection Identity sau Maven bằng action chính thức của Bruno. Job khởi động PostgreSQL riêng trên runner, chạy JAR của Identity và chờ health check trước khi gọi API. Các request gắn tag `planned` được loại khỏi lần chạy. Khi bước Bruno thất bại, artifact `bruno-reports` lưu báo cáo JUnit và log Identity nếu có.
+
+## Lưu ý
+
+- Mỗi lần chạy tạo khoảng 12 tài khoản test với domain `example.com` trong `identity_db`.
+- Test 406 ghi nhận hành vi thực tế; mã này chưa được khai báo trong OpenAPI.

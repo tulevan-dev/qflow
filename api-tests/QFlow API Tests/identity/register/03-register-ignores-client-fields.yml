@@ -1,0 +1,53 @@
+info:
+  name: "201 ignores client-supplied id, status and roles"
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{identityBaseUrl}}/api/v1/auth/register"
+  headers:
+    - name: Content-Type
+      value: "application/json"
+    - name: Accept
+      value: "application/json"
+  body:
+    type: json
+    data: |-
+      {
+        "email": "{{email}}",
+        "password": "{{testPassword}}",
+        "id": "00000000-0000-0000-0000-000000000001",
+        "status": "LOCKED",
+        "roles": ["ADMIN"]
+      }
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const unique = `${Date.now()}.${Math.floor(Math.random() * 1e9)}`;
+        bru.setVar('email', `qa.${unique}@example.com`);
+    - type: tests
+      code: |-
+        const body = res.getBody();
+        test('201 Created', () => expect(res.getStatus()).to.equal(201));
+        test('Content-Type is application/json', () => {
+          expect(res.getHeader('content-type')).to.match(/^application\/json/);
+        });
+        test('body matches RegisteredUser (id, email, roles) only', () => {
+          expect(body).to.have.all.keys('id', 'email', 'roles');
+          expect(body.id).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+          expect(body.roles).to.deep.equal(['ATTENDEE']);
+        });
+        test('response never exposes password or hash', () => {
+          const raw = JSON.stringify(body);
+          expect(raw).to.not.match(/password|\$2[aby]\$/i);
+        });
+
+        test('server assigns its own id', () => {
+          expect(body.id).to.not.equal('00000000-0000-0000-0000-000000000001');
+        });
+
+settings:
+  encodeUrl: true

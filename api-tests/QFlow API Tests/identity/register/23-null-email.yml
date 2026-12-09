@@ -1,0 +1,43 @@
+info:
+  name: "400 null email"
+  type: http
+  seq: 23
+
+http:
+  method: POST
+  url: "{{identityBaseUrl}}/api/v1/auth/register"
+  headers:
+    - name: Content-Type
+      value: "application/json"
+    - name: Accept
+      value: "application/json"
+  body:
+    type: json
+    data: |-
+      {
+        "email": null,
+        "password": "{{testPassword}}"
+      }
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        const body = res.getBody();
+        test('400 Bad Request', () => expect(res.getStatus()).to.equal(400));
+        test('validation-error problem type', () => {
+          expect(body.type).to.equal('https://qflow.local/problems/validation-error');
+          expect(body.title).to.equal('Validation failed');
+          expect(body.detail).to.equal('Request contains invalid fields.');
+          expect(body.instance).to.equal('/api/v1/auth/register');
+        });
+        test('errors[] reports email / NotBlank', () => {
+          expect(body.errors).to.be.an('array').that.is.not.empty;
+          expect(body.errors).to.deep.include.members([
+            { field: 'email', code: 'NotBlank', message: body.errors.find((e) => e.field === 'email')?.message }
+          ]);
+          body.errors.forEach((e) => expect(e.message).to.be.a('string').and.not.empty);
+        });
+
+settings:
+  encodeUrl: true

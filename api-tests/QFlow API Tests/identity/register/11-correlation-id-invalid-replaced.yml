@@ -1,0 +1,34 @@
+info:
+  name: "400 replaces a non-UUID X-Correlation-Id"
+  type: http
+  seq: 11
+
+http:
+  method: POST
+  url: "{{identityBaseUrl}}/api/v1/auth/register"
+  headers:
+    - name: Content-Type
+      value: "application/json"
+    - name: Accept
+      value: "application/json"
+    - name: X-Correlation-Id
+      value: "not-a-uuid"
+  body:
+    type: json
+    data: |-
+      {
+        "email": "not-an-email",
+        "password": "{{testPassword}}"
+      }
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test('server generates its own UUID instead of the client value', () => {
+          expect(res.getHeader('x-correlation-id')).to.not.include('not-a-uuid');
+          expect(res.getBody().correlationId).to.equal(res.getHeader('x-correlation-id'));
+        });
+
+settings:
+  encodeUrl: true

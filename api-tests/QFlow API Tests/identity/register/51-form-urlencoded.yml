@@ -1,0 +1,24 @@
+info:
+  name: "415 form-urlencoded body"
+  type: http
+  seq: 51
+
+http:
+  method: POST
+  url: "{{identityBaseUrl}}/api/v1/auth/register"
+  headers:
+    - name: Content-Type
+      value: "application/x-www-form-urlencoded"
+  body:
+    type: text
+    data: |-
+      email=qa%40example.com&password=correct+horse+battery
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test('415 Unsupported Media Type', () => expect(res.getStatus()).to.equal(415));
+
+settings:
+  encodeUrl: true
