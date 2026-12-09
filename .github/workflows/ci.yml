@@ -6,6 +6,8 @@ on:
       - main
       - develop
       - release/**
+  merge_group:
+    types: [checks_requested]
   push:
     branches:
       - main
@@ -23,10 +25,29 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Check agent skills are in sync
         run: python3 tools/skills/sync_skills.py --check
+
+      - name: Test Flyway migration tooling
+        run: python3 -B -m unittest discover -s tools/migrations
+
+      - name: Validate Flyway migrations against target
+        env:
+          MERGE_GROUP_BASE: ${{ github.event.merge_group.base_sha }}
+          PUSH_BASE: ${{ github.event.before }}
+        run: |
+          case "$GITHUB_EVENT_NAME" in
+            # HEAD is GitHub's merge of the PR into the target, so HEAD^1 is the target tip.
+            # Branch protection or merge queue keeps that result current; do not fail stale PRs here.
+            pull_request) base=$(git rev-parse HEAD^1) ;;
+            merge_group) base="$MERGE_GROUP_BASE" ;;
+            push) base="$PUSH_BASE" ;;
+          esac
+          echo "Checking merged candidate $(git rev-parse HEAD) against $base"
+          python3 -B tools/migrations/verify_postgres.py --base "$base"
 
       - name: Set up Java 21 and Maven cache
         id: java
