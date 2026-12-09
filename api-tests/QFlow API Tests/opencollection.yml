@@ -1,0 +1,46 @@
+opencollection: 1.0.0
+
+info:
+  name: QFlow API Tests
+
+request:
+  auth:
+    type: bearer
+    token: "{{accessToken}}"
+  scripts:
+    - type: tests
+      code: |-
+        // Contract checks shared by every QFlow response (docs/api/error-model.md).
+        const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        const correlationId = res.getHeader('x-correlation-id');
+        test('[contract] X-Correlation-Id response header is a canonical UUID', () => {
+          expect(correlationId).to.match(UUID);
+        });
+        const contentType = String(res.getHeader('content-type') || '');
+        if (res.getStatus() >= 400) {
+          test('[contract] errors use application/problem+json', () => {
+            expect(contentType).to.match(/^application\/problem\+json/);
+          });
+        }
+        if (contentType.startsWith('application/problem+json')) {
+          const problem = res.getBody();
+          test('[contract] Problem Details has type, title, status, correlationId', () => {
+            expect(problem).to.include.keys('type', 'title', 'status', 'correlationId');
+            expect(problem.type).to.match(/^https:\/\/qflow\.local\/problems\/[a-z0-9-]+$/);
+            expect(problem.status).to.equal(res.getStatus());
+            expect(problem.correlationId).to.equal(correlationId);
+          });
+          if (problem.errors !== undefined) {
+            test('[contract] errors[] items have field, code, message', () => {
+              expect(problem.errors).to.be.an('array');
+              problem.errors.forEach((e) => expect(e).to.have.all.keys('field', 'code', 'message'));
+            });
+          }
+        }
+
+bundled: false
+extensions:
+  bruno:
+    ignore:
+      - node_modules
+      - .git

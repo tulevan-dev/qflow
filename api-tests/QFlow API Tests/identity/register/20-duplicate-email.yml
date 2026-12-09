@@ -1,0 +1,52 @@
+info:
+  name: "409 duplicate email"
+  type: http
+  seq: 20
+
+http:
+  method: POST
+  url: "{{identityBaseUrl}}/api/v1/auth/register"
+  headers:
+    - name: Content-Type
+      value: "application/json"
+    - name: Accept
+      value: "application/json"
+  body:
+    type: json
+    data: |-
+      {
+        "email": "{{email}}",
+        "password": "{{testPassword}}"
+      }
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const unique = `${Date.now()}.${Math.floor(Math.random() * 1e9)}`;
+        bru.setVar('email', `qa.${unique}@example.com`);
+
+        const seeded = await bru.sendRequest({
+          method: 'POST',
+          url: bru.interpolate('{{identityBaseUrl}}/api/v1/auth/register'),
+          headers: { 'Content-Type': 'application/json' },
+          data: { email: bru.getVar('email'), password: bru.getEnvVar('testPassword') },
+          validateStatus: () => true
+        });
+        bru.setVar('seedStatus', seeded.status);
+    - type: tests
+      code: |-
+        const body = res.getBody();
+        test('seed registration succeeded', () => expect(bru.getVar('seedStatus')).to.equal(201));
+        test('409 Conflict', () => expect(res.getStatus()).to.equal(409));
+        test('email-already-registered problem', () => {
+          expect(body.type).to.equal('https://qflow.local/problems/email-already-registered');
+          expect(body.title).to.equal('Conflict');
+          expect(body.detail).to.equal('An account with this email already exists.');
+        });
+        test('problem does not echo the email', () => {
+          expect(JSON.stringify(body)).to.not.include(bru.getVar('email'));
+        });
+
+settings:
+  encodeUrl: true

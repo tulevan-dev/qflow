@@ -1,0 +1,8 @@
+name: local
+variables:
+  - name: identityBaseUrl
+    value: http://127.0.0.1:8082
+  - name: testPassword
+    value: correct horse battery staple
+  - secret: true
+    name: accessToken

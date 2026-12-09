@@ -1,0 +1,19 @@
+info:
+  name: "401 current user without token"
+  type: http
+  seq: 3
+  tags:
+    - planned
+
+http:
+  method: GET
+  url: "{{identityBaseUrl}}/api/v1/users/me"
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test('401 Unauthorized', () => expect(res.getStatus()).to.equal(401));
+
+settings:
+  encodeUrl: true

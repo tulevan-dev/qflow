@@ -1,0 +1,54 @@
+info:
+  name: "200 login returns access token"
+  type: http
+  seq: 1
+  tags:
+    - planned
+
+http:
+  method: POST
+  url: "{{identityBaseUrl}}/api/v1/auth/login"
+  headers:
+    - name: Content-Type
+      value: "application/json"
+    - name: Accept
+      value: "application/json"
+  body:
+    type: json
+    data: |-
+      {
+        "email": "{{email}}",
+        "password": "{{testPassword}}"
+      }
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const unique = `${Date.now()}.${Math.floor(Math.random() * 1e9)}`;
+        bru.setVar('email', `qa.${unique}@example.com`);
+
+        await bru.sendRequest({
+          method: 'POST',
+          url: bru.interpolate('{{identityBaseUrl}}/api/v1/auth/register'),
+          headers: { 'Content-Type': 'application/json' },
+          data: { email: bru.getVar('email'), password: bru.getEnvVar('testPassword') },
+          validateStatus: () => true
+        });
+    - type: tests
+      code: |-
+        const body = res.getBody();
+        test('200 OK', () => expect(res.getStatus()).to.equal(200));
+        test('Session body', () => {
+          expect(body).to.include.keys('accessToken', 'tokenType', 'expiresIn');
+          expect(body.tokenType).to.equal('Bearer');
+        });
+        if (res.getStatus() === 200) {
+          bru.setEnvVar('accessToken', body.accessToken);
+        }
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  Defined in docs/api/openapi-phase1.yaml; Identity does not implement it yet.

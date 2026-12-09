@@ -1,0 +1,38 @@
+info:
+  name: "406 Accept text/plain"
+  type: http
+  seq: 52
+
+http:
+  method: POST
+  url: "{{identityBaseUrl}}/api/v1/auth/register"
+  headers:
+    - name: Content-Type
+      value: "application/json"
+    - name: Accept
+      value: "text/plain"
+  body:
+    type: json
+    data: |-
+      {
+        "email": "{{email}}",
+        "password": "{{testPassword}}"
+      }
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const unique = `${Date.now()}.${Math.floor(Math.random() * 1e9)}`;
+        bru.setVar('email', `qa.${unique}@example.com`);
+    - type: tests
+      code: |-
+        test('406 Not Acceptable (not declared in the OpenAPI contract)', () => {
+          expect(res.getStatus()).to.equal(406);
+        });
+        test('not-acceptable problem', () => {
+          expect(res.getBody().type).to.equal('https://qflow.local/problems/not-acceptable');
+        });
+
+settings:
+  encodeUrl: true

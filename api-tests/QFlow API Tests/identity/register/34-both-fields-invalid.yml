@@ -1,0 +1,38 @@
+info:
+  name: "400 reports every invalid field"
+  type: http
+  seq: 34
+
+http:
+  method: POST
+  url: "{{identityBaseUrl}}/api/v1/auth/register"
+  headers:
+    - name: Content-Type
+      value: "application/json"
+    - name: Accept
+      value: "application/json"
+  body:
+    type: json
+    data: |-
+      {
+        "email": "nope",
+        "password": "short"
+      }
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        const body = res.getBody();
+        test('400 Bad Request', () => expect(res.getStatus()).to.equal(400));
+        test('errors[] lists email and password', () => {
+          expect(body.errors.map((e) => e.field)).to.have.members(['email', 'password']);
+        });
+        test('problem does not echo submitted values', () => {
+          const raw = JSON.stringify(body);
+          expect(raw).to.not.include('"nope"');
+          expect(raw).to.not.include('"short"');
+        });
+
+settings:
+  encodeUrl: true
