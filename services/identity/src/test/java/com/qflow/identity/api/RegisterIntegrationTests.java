@@ -3,6 +3,7 @@ package com.qflow.identity.api;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.qflow.identity.infrastructure.observability.RequestCorrelation;
+import com.qflow.identity.support.TestJwtProperties;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
@@ -21,6 +22,8 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.client.RestTestClient;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -44,6 +47,11 @@ class RegisterIntegrationTests {
     @Autowired private JdbcTemplate jdbc;
 
     private RestTestClient client;
+
+    @DynamicPropertySource
+    static void jwtProperties(DynamicPropertyRegistry registry) {
+        TestJwtProperties.register(registry);
+    }
 
     @BeforeEach
     void setUp() {
