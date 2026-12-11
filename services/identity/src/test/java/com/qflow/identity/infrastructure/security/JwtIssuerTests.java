@@ -18,7 +18,6 @@ import com.qflow.identity.config.JwtProperties.VerificationKey;
 import com.qflow.identity.domain.Role;
 import com.qflow.identity.support.TestRsaKeys;
 import java.security.KeyPair;
-import java.security.SecureRandom;
 import java.security.interfaces.RSAPublicKey;
 import java.time.Clock;
 import java.time.Duration;
@@ -120,10 +119,12 @@ class JwtIssuerTests {
                         .issueTime(Date.from(ISSUED_AT))
                         .expirationTime(Date.from(EXPIRES_AT))
                         .build();
-        SignedJWT symmetricJwt = new SignedJWT(new JWSHeader(JWSAlgorithm.HS256), claims);
-        byte[] hmacKey = new byte[32];
-        new SecureRandom().nextBytes(hmacKey);
-        symmetricJwt.sign(new MACSigner(hmacKey));
+        // Algorithm confusion: the attacker knows the RSA public key and uses its bytes as the
+        // HMAC secret, hoping a misconfigured verifier accepts HS256 with that key.
+        SignedJWT symmetricJwt =
+                new SignedJWT(
+                        new JWSHeader.Builder(JWSAlgorithm.HS256).keyID("key-a").build(), claims);
+        symmetricJwt.sign(new MACSigner(ACTIVE_KEY.getPublic().getEncoded()));
         NimbusJwtDecoder decoder = decoderFor((RSAPublicKey) ACTIVE_KEY.getPublic());
 
         assertThatThrownBy(() -> decoder.decode(new PlainJWT(claims).serialize()))
