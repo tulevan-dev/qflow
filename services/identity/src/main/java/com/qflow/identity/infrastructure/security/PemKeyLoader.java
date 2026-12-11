@@ -77,11 +77,16 @@ final class PemKeyLoader {
                     location.startsWith("file:")
                             ? Path.of(URI.create(location))
                             : Path.of(location);
-            return Files.readString(path, StandardCharsets.UTF_8).strip();
+            return stripByteOrderMark(Files.readString(path, StandardCharsets.UTF_8)).strip();
         } catch (IOException | IllegalArgumentException | SecurityException ignored) {
             // Path and URI exceptions can echo the input, including malformed inline PEM.
             throw new IllegalStateException("Failed to load RSA key for kid=" + kid);
         }
+    }
+
+    // Windows PowerShell 5.1 writes UTF-8 files with a BOM, which String.strip() keeps.
+    private static String stripByteOrderMark(String content) {
+        return content.startsWith("﻿") ? content.substring(1) : content;
     }
 
     private static byte[] decodePem(String pem, String label) {

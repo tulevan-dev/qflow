@@ -49,6 +49,25 @@ class RsaKeyRingTests {
     }
 
     @Test
+    void loadsKeysFromFilesWithUtf8ByteOrderMark() throws IOException {
+        Path signing = Files.writeString(tempDir.resolve("signing-bom.pem"), "﻿" + SIGNING_PEM);
+        Path previous =
+                Files.writeString(
+                        tempDir.resolve("previous-bom.pem"),
+                        "﻿" + TestRsaKeys.toPublicPem(PREVIOUS_KEY.getPublic()));
+
+        RsaKeyRing ring =
+                keyRing(signing.toString(), new VerificationKey("key-1", previous.toString()));
+
+        assertThat(ring.activePublicKey()).isEqualTo(ACTIVE_KEY.getPublic());
+        assertThat(ring.publicKeys())
+                .extracting(PublicRsaKey::publicKey)
+                .containsExactly(
+                        (RSAPublicKey) ACTIVE_KEY.getPublic(),
+                        (RSAPublicKey) PREVIOUS_KEY.getPublic());
+    }
+
+    @Test
     void publishesActiveKeyAndAdditionalVerificationKeysWithoutDuplicates() throws IOException {
         Path file =
                 Files.writeString(
@@ -102,6 +121,22 @@ class RsaKeyRingTests {
         assertThatThrownBy(() -> keyRing(source))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("key-2")
+                .hasNoCause()
+                .hasMessageNotContaining("CANARY-SECRET");
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "BEGIN-CANARY-SECRET",
+                "file:CANARY-SECRET[",
+                "-----BEGIN PUBLIC KEY-----\nCANARY-SECRET\n-----END PUBLIC KEY-----",
+                "-----BEGIN PRIVATE KEY-----\nCANARY-SECRET\n-----END PRIVATE KEY-----"
+            })
+    void rejectsInvalidVerificationSourcesWithoutLeakingTheirContents(String source) {
+        assertThatThrownBy(() -> keyRing(SIGNING_PEM, new VerificationKey("key-1", source)))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("key-1")
                 .hasNoCause()
                 .hasMessageNotContaining("CANARY-SECRET");
     }
