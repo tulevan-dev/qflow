@@ -55,3 +55,12 @@ management:
     web:
       exposure:
         include: health
+
+qflow:
+  jwt:
+    issuer: ${JWT_ISSUER:https://identity.qflow.local}
+    audience: ${JWT_AUDIENCE:qflow-api}
+    access-token-ttl: ${JWT_ACCESS_TOKEN_TTL:PT10M}
+    signing:
+      kid: ${JWT_SIGNING_KEY_ID:}
+      private-key: ${JWT_SIGNING_PRIVATE_KEY:}

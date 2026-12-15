@@ -11,6 +11,7 @@ Collection Bruno (định dạng OpenCollection YAML, Bruno CLI 4.4+) kiểm th�
 | `identity/health` | `GET /actuator/health`. |
 | `identity/register` | `POST /api/v1/auth/register`: thành công, thất bại và edge case. |
 | `identity/errors` | 404 và xử lý `X-Correlation-Id` trên đường dẫn không tồn tại. |
+| `identity/jwks` | `GET /.well-known/jwks.json` và hợp đồng khóa công khai RSA. |
 | `identity/planned` | Tag `planned`: login và `/api/v1/users/me` có trong OpenAPI nhưng chưa được triển khai. Mặc định loại khỏi lần chạy. |
 
 Mỗi request tự tạo email duy nhất (`qa.<timestamp>.<random>@example.com`), nên có thể chạy lặp lại và chạy riêng từng file. Test 409 tự đăng ký email trước bằng `bru.sendRequest`.
@@ -26,10 +27,12 @@ Mỗi request tự tạo email duy nhất (`qa.<timestamp>.<random>@example.com`
 2. Chạy Identity trên host (cổng 8082). Compose không publish cổng của Identity và Gateway chưa có route tới Identity, nên Bruno gọi thẳng service:
 
    ```powershell
+   $env:JWT_SIGNING_KEY_ID = "dev-rsa-1"
+   $env:JWT_SIGNING_PRIVATE_KEY = (Resolve-Path .local/keys/jwt-signing.pem).Path
    .\mvnw.cmd -pl services/identity spring-boot:run "-Dspring-boot.run.jvmArguments=-Duser.timezone=UTC"
    ```
 
-   Nạp `IDENTITY_DB_PASSWORD` (và các biến DB khác) từ `.env` vào môi trường trước khi chạy.
+   Tạo khóa dev theo hướng dẫn Compose ở trên và nạp `IDENTITY_DB_PASSWORD` cùng các biến DB cần dùng vào môi trường trước khi chạy.
 
 3. Chạy collection từ thư mục `api-tests/QFlow API Tests`:
 

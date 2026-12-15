@@ -4,7 +4,7 @@ QFlow là nền tảng bán vé sự kiện cộng đồng với phòng chờ �
 
 ## Chạy local
 
-Cài Git và Docker có Compose (`docker compose version`). Cài JDK 21 để chạy kiểm thử ngoài container. Repo có sẵn Maven Wrapper.
+Cài Git, Docker có Compose (`docker compose version`) và JDK 21 để tạo khóa dev và chạy kiểm thử. Repo có sẵn Maven Wrapper.
 
 ```bash
 git clone --branch develop https://github.com/tulevan-dev/qflow.git
@@ -14,9 +14,10 @@ cp .env.example .env
 
 Trong PowerShell, dùng `Copy-Item .env.example .env` ở bước cuối. Mở `.env` và đặt mật khẩu local cho `POSTGRES_ADMIN_PASSWORD`, `HELLO_DB_PASSWORD` và `IDENTITY_DB_PASSWORD`.
 
-Từ thư mục gốc, khởi động toàn bộ Phase 0 và chờ các container sẵn sàng bằng một lệnh.
+Từ thư mục gốc, tạo khóa ký dev cho Identity một lần rồi khởi động stack Compose.
 
 ```bash
+java tools/keys/GenerateDevRsaKey.java
 docker compose --env-file .env -f infra/compose/compose.yml up -d --build --wait
 ```
 
