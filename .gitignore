@@ -4,6 +4,10 @@
 .env.*
 !.env.example
 
+.local/
+*.pem
+*.key
+
 target/
 
 node_modules/

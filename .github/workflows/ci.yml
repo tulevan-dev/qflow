@@ -82,6 +82,13 @@ jobs:
           export POSTGRES_ADMIN_PASSWORD HELLO_DB_PASSWORD IDENTITY_DB_PASSWORD
 
           mkdir -p "$RUNNER_TEMP/qflow-bruno"
+          (
+            umask 077
+            openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 \
+              -out "$RUNNER_TEMP/qflow-bruno/jwt-signing.pem"
+          )
+          export JWT_SIGNING_KEY_ID=ci-key-1
+          export JWT_SIGNING_PRIVATE_KEY="$RUNNER_TEMP/qflow-bruno/jwt-signing.pem"
           docker compose -f infra/compose/compose.yml up -d --wait --wait-timeout 120 postgres
           # The temporary server used for database initialization only listens on a Unix socket.
           docker compose -f infra/compose/compose.yml exec -T postgres timeout 30s sh -c \
@@ -105,7 +112,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: bruno-reports
-          path: ${{ runner.temp }}/qflow-bruno/
+          path: |
+            ${{ runner.temp }}/qflow-bruno/identity.log
+            ${{ runner.temp }}/qflow-bruno/junit.xml
           if-no-files-found: ignore
           retention-days: 7
 
