@@ -1,0 +1,41 @@
+package com.qflow.identity.infrastructure.security;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.qflow.identity.application.GeneratedRefreshToken;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.Base64;
+import java.util.HexFormat;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.Test;
+
+class SecureRefreshTokenGeneratorTest {
+
+    private final SecureRefreshTokenGenerator generator = new SecureRefreshTokenGenerator();
+
+    @Test
+    void generatesDistinct256BitUrlSafeTokens() {
+        var tokens = Stream.generate(generator::generate).limit(10_000).toList();
+        assertThat(tokens)
+                .extracting(GeneratedRefreshToken::value)
+                .doesNotHaveDuplicates()
+                .allSatisfy(value -> {
+                    assertThat(value).matches("[A-Za-z0-9_-]{43}");
+                    assertThat(Base64.getUrlDecoder().decode(value)).hasSize(32);
+                });
+    }
+
+    @Test
+    void hashIsLowercaseHexSha256OfTokenString() throws NoSuchAlgorithmException {
+        var token = generator.generate();
+        byte[] digest =
+                MessageDigest.getInstance("SHA-256")
+                        .digest(token.value().getBytes(StandardCharsets.US_ASCII));
+        assertThat(token.hash()).isEqualTo(HexFormat.of().formatHex(digest)).hasSize(64);
+        assertThat(token.toString())
+                .isEqualTo("GeneratedRefreshToken[REDACTED]")
+                .doesNotContain(token.value(), token.hash());
+    }
+}
