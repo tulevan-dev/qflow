@@ -10,11 +10,14 @@ import java.time.ZoneOffset;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 class UserTest {
 
     private static final Clock FIXED_CLOCK =
             Clock.fixed(Instant.parse("2026-12-02T12:30:00Z"), ZoneOffset.UTC);
+    private static final Duration LOCK = Duration.ofMinutes(15);
 
     @Test
     void registersActiveAttendeeWithImmutableRolesAndHiddenHashInToString() {
@@ -35,7 +38,7 @@ class UserTest {
         assertThat(user.getCreatedAt()).isEqualTo(now);
         assertThat(user.getUpdatedAt()).isEqualTo(now);
         assertThat(user.getDeletedAt()).isNull();
-        assertThat(user.toString()).doesNotContain(hash);
+        assertThat(user.toString()).doesNotContain(email.value(), hash);
         assertThatThrownBy(() -> user.getRoles().add(Role.ADMIN))
                 .isInstanceOf(UnsupportedOperationException.class);
     }
@@ -62,5 +65,77 @@ class UserTest {
 
         assertThat(user.isTemporarilyLocked(lockedUntil)).isFalse();
         assertThat(user.canAuthenticate(lockedUntil)).isTrue();
+    }
+
+    @Test
+    void locksAfterFifthConsecutiveFailure() {
+        Instant now = FIXED_CLOCK.instant();
+        User fourth = user(UserStatus.ACTIVE, 3, null).recordFailedLogin(5, LOCK, now);
+        assertThat(fourth.getFailedLoginCount()).isEqualTo(4);
+        assertThat(fourth.getLockedUntil()).isNull();
+
+        User fifth = fourth.recordFailedLogin(5, LOCK, now);
+        assertThat(fifth.getFailedLoginCount()).isEqualTo(5);
+        assertThat(fifth.getLockedUntil()).isEqualTo(now.plus(LOCK));
+        assertThat(fifth.getUpdatedAt()).isEqualTo(now);
+    }
+
+    @Test
+    void failureDuringLockDoesNotExtendIt() {
+        Instant now = FIXED_CLOCK.instant();
+        User locked = user(UserStatus.ACTIVE, 5, now.plusSeconds(1));
+        assertThat(locked.recordFailedLogin(5, LOCK, now)).isSameAs(locked);
+    }
+
+    @Test
+    void firstFailureAtLockExpiryRestartsCounter() {
+        Instant now = FIXED_CLOCK.instant();
+        User retried = user(UserStatus.ACTIVE, 5, now).recordFailedLogin(5, LOCK, now);
+        assertThat(retried.getFailedLoginCount()).isEqualTo(1);
+        assertThat(retried.getLockedUntil()).isNull();
+    }
+
+    @Test
+    void singleAttemptPolicyLocksAgainAfterExpiry() {
+        Instant now = FIXED_CLOCK.instant();
+        assertThat(user(UserStatus.ACTIVE, 1, now).recordFailedLogin(1, LOCK, now).getLockedUntil())
+                .isEqualTo(now.plus(LOCK));
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = UserStatus.class,
+            names = {"LOCKED", "DELETED"})
+    void unavailableAccountDoesNotCountFailures(UserStatus status) {
+        User unavailable = user(status, 2, null);
+        assertThat(unavailable.recordFailedLogin(5, LOCK, FIXED_CLOCK.instant()))
+                .isSameAs(unavailable);
+    }
+
+    @Test
+    void successClearsCounterAndExpiredLock() {
+        Instant now = FIXED_CLOCK.instant();
+        User cleared = user(UserStatus.ACTIVE, 5, now).recordSuccessfulLogin(now);
+        assertThat(cleared.getFailedLoginCount()).isZero();
+        assertThat(cleared.getLockedUntil()).isNull();
+        assertThat(cleared.getUpdatedAt()).isEqualTo(now);
+
+        User clean = user(UserStatus.ACTIVE, 0, null);
+        assertThat(clean.recordSuccessfulLogin(now)).isSameAs(clean);
+    }
+
+    private static User user(UserStatus status, int failures, Instant lockedUntil) {
+        Instant previousUpdate = FIXED_CLOCK.instant().minusSeconds(60);
+        return new User(
+                UUID.randomUUID(),
+                Email.of("user@example.com"),
+                "$2a$12$hash",
+                status,
+                Set.of(Role.ATTENDEE),
+                failures,
+                lockedUntil,
+                previousUpdate,
+                previousUpdate,
+                status == UserStatus.DELETED ? previousUpdate : null);
     }
 }

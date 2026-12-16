@@ -57,6 +57,13 @@ management:
         include: health
 
 qflow:
+  auth:
+    login:
+      max-failed-attempts: 5
+      lock-duration: PT15M
+    refresh-token:
+      ttl: P7D
+      family-ttl: P30D
   jwt:
     issuer: ${JWT_ISSUER:https://identity.qflow.local}
     audience: ${JWT_AUDIENCE:qflow-api}
