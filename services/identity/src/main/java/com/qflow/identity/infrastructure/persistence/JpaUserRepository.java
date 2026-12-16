@@ -1,12 +1,16 @@
 package com.qflow.identity.infrastructure.persistence;
 
+import com.qflow.identity.domain.Email;
 import com.qflow.identity.domain.EmailAlreadyRegisteredException;
 import com.qflow.identity.domain.User;
 import com.qflow.identity.domain.UserRepository;
 import jakarta.persistence.EntityManager;
 import java.util.Locale;
+import java.util.Optional;
+import java.util.UUID;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Repository
@@ -32,6 +36,42 @@ public class JpaUserRepository implements UserRepository {
             }
             throw ex;
         }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<User> findByEmail(Email email) {
+        UserEntity entity =
+                entityManager
+                        .createQuery(
+                                "select u from UserEntity u where lower(u.email) = :email",
+                                UserEntity.class)
+                        .setParameter("email", email.value())
+                        .getSingleResultOrNull();
+        return Optional.ofNullable(entity).map(UserEntity::toDomain);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<User> findByIdForUpdate(UUID id) {
+        var lockedRows =
+                entityManager
+                        .createNativeQuery(
+                                "SELECT id FROM users WHERE id = :id FOR UPDATE", UUID.class)
+                        .setParameter("id", id)
+                        .getResultList();
+        if (lockedRows.isEmpty()) {
+            return Optional.empty();
+        }
+
+        // Read the user and roles in a fresh READ COMMITTED snapshot after acquiring the lock.
+        return Optional.of(entityManager.find(UserEntity.class, id).toDomain());
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void updateLoginState(User user) {
+        entityManager.getReference(UserEntity.class, user.getId()).applyLoginState(user);
     }
 
     private static boolean violatesUniqueEmailIndex(ConstraintViolationException ex) {
