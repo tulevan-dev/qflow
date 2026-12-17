@@ -1,6 +1,7 @@
 package com.qflow.identity.api.error;
 
 import com.qflow.identity.domain.EmailAlreadyRegisteredException;
+import com.qflow.identity.domain.InvalidCredentialsException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.ArrayList;
 import java.util.List;
@@ -26,7 +27,7 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 /**
- * Translates Bean Validation, malformed JSON, conflict, and unexpected exceptions into RFC 9457
+ * Translates Bean Validation, malformed JSON, domain, and unexpected exceptions into RFC 9457
  * {@link ProblemDetail} responses without leaking sensitive values or internals.
  */
 @RestControllerAdvice
@@ -37,9 +38,21 @@ public class IdentityExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(EmailAlreadyRegisteredException.class)
     public ResponseEntity<Object> handleEmailAlreadyRegistered(
             EmailAlreadyRegisteredException ex, WebRequest request) {
-        return createConflictProblem(
+        return createProblem(
+                HttpStatus.CONFLICT,
                 "email-already-registered",
                 "An account with this email already exists.",
+                ex,
+                request);
+    }
+
+    @ExceptionHandler(InvalidCredentialsException.class)
+    public ResponseEntity<Object> handleInvalidCredentials(
+            InvalidCredentialsException ex, WebRequest request) {
+        return createProblem(
+                HttpStatus.UNAUTHORIZED,
+                "invalid-credentials",
+                "Email or password is incorrect.",
                 ex,
                 request);
     }
@@ -48,7 +61,8 @@ public class IdentityExceptionHandler extends ResponseEntityExceptionHandler {
     public @Nullable ResponseEntity<Object> handleDataIntegrityViolation(
             DataIntegrityViolationException ex, WebRequest request) {
         if (referencesConstraint(ex, EMAIL_UNIQUE_INDEX)) {
-            return createConflictProblem(
+            return createProblem(
+                    HttpStatus.CONFLICT,
                     "email-already-registered",
                     "An account with this email already exists.",
                     ex,
@@ -101,20 +115,20 @@ public class IdentityExceptionHandler extends ResponseEntityExceptionHandler {
                 request);
     }
 
-    private ResponseEntity<Object> createConflictProblem(
-            String slug, String detail, Exception ex, WebRequest request) {
+    private ResponseEntity<Object> createProblem(
+            HttpStatus status, String slug, String detail, Exception ex, WebRequest request) {
         HttpServletRequest servletRequest = ((ServletWebRequest) request).getRequest();
         ProblemDetail problem =
                 IdentityProblemDetails.create(
-                        HttpStatus.CONFLICT, servletRequest.getRequestURI(), servletRequest);
+                        status, servletRequest.getRequestURI(), servletRequest);
         problem.setType(IdentityProblemDetails.problemUri(slug));
-        problem.setTitle("Conflict");
+        problem.setTitle(status.getReasonPhrase());
         problem.setDetail(detail);
         return super.handleExceptionInternal(
                 ex,
                 problem,
                 IdentityProblemDetails.headers(HttpHeaders.EMPTY, servletRequest),
-                HttpStatus.CONFLICT,
+                status,
                 request);
     }
 
