@@ -1,0 +1,69 @@
+info:
+  name: "200 login returns access token and refresh cookie"
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{identityBaseUrl}}/api/v1/auth/login"
+  headers:
+    - name: Content-Type
+      value: "application/json"
+    - name: Accept
+      value: "application/json"
+  body:
+    type: json
+    data: |-
+      {
+        "email": "{{email}}",
+        "password": "{{testPassword}}"
+      }
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const unique = `${Date.now()}.${Math.floor(Math.random() * 1e9)}`;
+        bru.setVar('email', `qa.${unique}@example.com`);
+
+        const seeded = await bru.sendRequest({
+          method: 'POST',
+          url: bru.interpolate('{{identityBaseUrl}}/api/v1/auth/register'),
+          headers: { 'Content-Type': 'application/json' },
+          data: { email: bru.getVar('email'), password: bru.getEnvVar('testPassword') },
+          validateStatus: () => true
+        });
+        bru.setVar('seedStatus', seeded.status);
+    - type: tests
+      code: |-
+        const body = res.getBody();
+        test('seed registration succeeded', () => expect(bru.getVar('seedStatus')).to.equal(201));
+        test('200 OK', () => expect(res.getStatus()).to.equal(200));
+        test('Session body', () => {
+          expect(body).to.have.all.keys('accessToken', 'tokenType', 'expiresIn');
+          expect(body.accessToken).to.be.a('string').and.not.empty;
+          expect(body.tokenType).to.equal('Bearer');
+          expect(Number.isInteger(body.expiresIn)).to.equal(true);
+          expect(body.expiresIn).to.be.greaterThan(0);
+        });
+        test('Refresh cookie has required attributes and is host-only', () => {
+          const cookies = [].concat(res.getHeader('set-cookie'));
+          expect(cookies).to.have.lengthOf(1);
+          const cookie = cookies[0];
+          expect(cookie).to.match(/^refresh_token=[A-Za-z0-9_-]{43};/);
+          const [nameValue, ...attributes] = cookie.split(';').map(part => part.trim());
+          expect(attributes).to.include.members([
+            'Path=/api/v1/auth', 'Max-Age=604800', 'Secure', 'HttpOnly', 'SameSite=Strict'
+          ]);
+          expect(attributes.some(attribute => /^Domain=/i.test(attribute))).to.equal(false);
+          expect(JSON.stringify(body)).to.not.include(nameValue.slice('refresh_token='.length));
+        });
+        test('Session response is not cacheable', () => {
+          expect(res.getHeader('cache-control')).to.equal('no-store');
+        });
+        if (res.getStatus() === 200) {
+          bru.setEnvVar('accessToken', body.accessToken);
+        }
+
+settings:
+  encodeUrl: true

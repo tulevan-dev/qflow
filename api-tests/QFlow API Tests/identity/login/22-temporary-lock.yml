@@ -1,0 +1,78 @@
+info:
+  name: "401 correct password after five failed logins"
+  type: http
+  seq: 22
+
+http:
+  method: POST
+  url: "{{identityBaseUrl}}/api/v1/auth/login"
+  headers:
+    - name: Content-Type
+      value: "application/json"
+    - name: Accept
+      value: "application/json"
+  body:
+    type: json
+    data: |-
+      {
+        "email": "{{email}}",
+        "password": "{{testPassword}}"
+      }
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const unique = `${Date.now()}.${Math.floor(Math.random() * 1e9)}`;
+        const email = `qa.${unique}@example.com`;
+        bru.setVar('email', email);
+        const password = bru.getEnvVar('testPassword');
+        const wrongPassword = password === 'incorrect login password' ? 'another incorrect password' : 'incorrect login password';
+
+        const seeded = await bru.sendRequest({
+          method: 'POST',
+          url: bru.interpolate('{{identityBaseUrl}}/api/v1/auth/register'),
+          headers: { 'Content-Type': 'application/json' },
+          data: { email, password },
+          validateStatus: () => true
+        });
+        bru.setVar('seedStatus', seeded.status);
+
+        const attempts = [];
+        for (let i = 0; i < 5; i++) {
+          await bru.sendRequest({
+            method: 'POST',
+            url: bru.interpolate('{{identityBaseUrl}}/api/v1/auth/login'),
+            headers: { 'Content-Type': 'application/json' },
+            data: { email, password: wrongPassword }
+          }, (error, response) => {
+            const status = error ? error.status : response.status;
+            if (typeof status !== 'number') {
+              throw new Error('Login setup request failed without an HTTP status');
+            }
+            attempts.push(status);
+          });
+        }
+        bru.setVar('failedLoginStatuses', attempts.join(','));
+    - type: tests
+      code: |-
+        const body = res.getBody();
+        test('seed registration succeeded', () => expect(bru.getVar('seedStatus')).to.equal(201));
+        test('five incorrect passwords were rejected', () => {
+          expect(bru.getVar('failedLoginStatuses')).to.equal('401,401,401,401,401');
+        });
+        test('401 Unauthorized with the correct password', () => expect(res.getStatus()).to.equal(401));
+        test('invalid-credentials problem', () => {
+          expect(body.type).to.equal('https://qflow.local/problems/invalid-credentials');
+          expect(body.title).to.equal('Unauthorized');
+          expect(body.detail).to.equal('Email or password is incorrect.');
+          expect(body.instance).to.equal('/api/v1/auth/login');
+        });
+        test('no refresh cookie or submitted credentials in the error', () => {
+          expect(res.getHeader('set-cookie')).to.be.oneOf([undefined, null]);
+          expect(JSON.stringify(body)).to.not.include(bru.getVar('email'));
+          expect(JSON.stringify(body)).to.not.include(bru.getEnvVar('testPassword'));
+        });
+
+settings:
+  encodeUrl: true

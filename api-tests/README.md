@@ -12,9 +12,10 @@ Collection Bruno (định dạng OpenCollection YAML, Bruno CLI 4.4+) kiểm th�
 | `identity/register` | `POST /api/v1/auth/register`: thành công, thất bại và edge case. |
 | `identity/errors` | 404 và xử lý `X-Correlation-Id` trên đường dẫn không tồn tại. |
 | `identity/jwks` | `GET /.well-known/jwks.json` và hợp đồng khóa công khai RSA. |
-| `identity/planned` | Tag `planned`: login và `/api/v1/users/me` có trong OpenAPI nhưng chưa được triển khai. Mặc định loại khỏi lần chạy. |
+| `identity/login` | `POST /api/v1/auth/login`: access token, refresh cookie, sai mật khẩu, email lạ, khóa tạm và validation. |
+| `identity/planned` | Tag `planned`: `/api/v1/users/me` có trong OpenAPI nhưng chưa được triển khai. Mặc định loại khỏi lần chạy. |
 
-Mỗi request tự tạo email duy nhất (`qa.<timestamp>.<random>@example.com`), nên có thể chạy lặp lại và chạy riêng từng file. Test 409 tự đăng ký email trước bằng `bru.sendRequest`.
+Request cần tài khoản tự tạo email duy nhất (`qa.<timestamp>.<random>@example.com`), nên có thể chạy lặp lại và chạy riêng từng file. Test 409 và các test login cần tài khoản tự đăng ký email trước bằng `bru.sendRequest`.
 
 ## Chạy local
 
@@ -40,13 +41,13 @@ Mỗi request tự tạo email duy nhất (`qa.<timestamp>.<random>@example.com`
    bru run -r identity --env local --exclude-tags planned
    ```
 
-   Chạy nhóm planned khi Identity đã có login và JWT:
+   Chạy nhóm planned khi Identity đã triển khai `/api/v1/users/me`:
 
    ```powershell
-   bru run -r identity/planned --env local --tags planned
+   bru run -r identity/planned --env local --tags planned --env-var "accessToken=<token>"
    ```
 
-   Truyền token có sẵn bằng `--env-var accessToken=<token>`. Request login trong nhóm planned tự ghi `accessToken` sau khi đăng nhập thành công.
+   Request login thành công tự ghi `accessToken` trong phiên chạy Bruno. Khi chạy riêng nhóm planned, truyền token còn hạn bằng `--env-var` như trên.
 
 Thêm `--reporter-junit results.xml` hoặc `--reporter-html results.html` khi cần báo cáo dạng file.
 
@@ -56,5 +57,5 @@ Thêm `--reporter-junit results.xml` hoặc `--reporter-html results.html` khi c
 
 ## Lưu ý
 
-- Mỗi lần chạy tạo khoảng 12 tài khoản test với domain `example.com` trong `identity_db`.
+- Mỗi lần chạy tạo khoảng 15 tài khoản test trong `identity_db`, phần lớn có domain `example.com`.
 - Test 406 ghi nhận hành vi thực tế; mã này chưa được khai báo trong OpenAPI.
