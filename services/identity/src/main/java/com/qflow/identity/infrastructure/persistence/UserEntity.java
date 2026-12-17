@@ -18,9 +18,11 @@ import java.time.Instant;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
+import org.hibernate.annotations.DynamicUpdate;
 
 @Entity
 @Table(name = "users")
+@DynamicUpdate
 public class UserEntity {
 
     @Id private UUID id;
@@ -65,12 +67,16 @@ public class UserEntity {
         entity.passwordHash = user.getPasswordHash();
         entity.status = user.getStatus();
         entity.roles = new HashSet<>(user.getRoles());
-        entity.failedLoginCount = user.getFailedLoginCount();
-        entity.lockedUntil = user.getLockedUntil();
         entity.createdAt = user.getCreatedAt();
-        entity.updatedAt = user.getUpdatedAt();
         entity.deletedAt = user.getDeletedAt();
+        entity.applyLoginState(user);
         return entity;
+    }
+
+    void applyLoginState(User user) {
+        failedLoginCount = user.getFailedLoginCount();
+        lockedUntil = user.getLockedUntil();
+        updatedAt = user.getUpdatedAt();
     }
 
     User toDomain() {

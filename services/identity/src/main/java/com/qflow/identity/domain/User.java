@@ -1,5 +1,6 @@
 package com.qflow.identity.domain;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.Set;
@@ -11,7 +12,7 @@ import lombok.ToString;
 /** Pure domain model representing an Identity account. */
 @Getter
 @EqualsAndHashCode(of = "id")
-@ToString(of = {"id", "email", "status", "roles"})
+@ToString(of = {"id", "status", "roles"})
 public final class User {
 
     private final UUID id;
@@ -79,5 +80,36 @@ public final class User {
 
     public boolean canAuthenticate(Instant now) {
         return status == UserStatus.ACTIVE && !isTemporarilyLocked(now);
+    }
+
+    public User recordFailedLogin(int maxFailedAttempts, Duration lockDuration, Instant now) {
+        if (!canAuthenticate(now)) {
+            return this;
+        }
+
+        int count = lockedUntil == null ? failedLoginCount + 1 : 1;
+        Instant newLockedUntil = count >= maxFailedAttempts ? now.plus(lockDuration) : null;
+        return withLoginState(count, newLockedUntil, now);
+    }
+
+    public User recordSuccessfulLogin(Instant now) {
+        if (failedLoginCount == 0 && lockedUntil == null) {
+            return this;
+        }
+        return withLoginState(0, null, now);
+    }
+
+    private User withLoginState(int count, Instant newLockedUntil, Instant now) {
+        return new User(
+                id,
+                email,
+                passwordHash,
+                status,
+                roles,
+                count,
+                newLockedUntil,
+                createdAt,
+                now,
+                deletedAt);
     }
 }

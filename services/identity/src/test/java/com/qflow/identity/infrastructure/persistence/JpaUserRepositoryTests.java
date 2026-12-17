@@ -5,10 +5,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.qflow.identity.domain.Email;
 import com.qflow.identity.domain.EmailAlreadyRegisteredException;
+import com.qflow.identity.domain.Role;
 import com.qflow.identity.domain.User;
 import com.qflow.identity.domain.UserRepository;
+import com.qflow.identity.domain.UserStatus;
+import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,6 +22,9 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.IllegalTransactionStateException;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -37,6 +44,7 @@ class JpaUserRepositoryTests {
 
     @Autowired private UserRepository repository;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private EntityManager entityManager;
 
     @Test
     void addPersistsUserAndAttendeeRole() {
@@ -83,6 +91,92 @@ class JpaUserRepositoryTests {
                                         user.getId())
                                 .toInstant())
                 .isEqualTo(NOW);
+    }
+
+    @Test
+    void findByEmailReturnsUserWithRolesRegardlessOfStoredCase() {
+        User user = newUser();
+        repository.add(user);
+        jdbc.update("UPDATE users SET email = ? WHERE id = ?", "MEMBER@example.com", user.getId());
+        jdbc.update("INSERT INTO user_roles (user_id, role) VALUES (?, 'ORGANIZER')", user.getId());
+        entityManager.clear();
+
+        assertThat(repository.findByEmail(Email.of(EMAIL)))
+                .hasValueSatisfying(found -> {
+                    assertThat(found.getId()).isEqualTo(user.getId());
+                    assertThat(found.getEmail()).isEqualTo(Email.of(EMAIL));
+                    assertThat(found.getRoles())
+                            .containsExactlyInAnyOrder(Role.ATTENDEE, Role.ORGANIZER);
+                });
+    }
+
+    @Test
+    void findByEmailReturnsEmptyForUnknownEmail() {
+        assertThat(repository.findByEmail(Email.of("unknown@example.com"))).isEmpty();
+    }
+
+    @Test
+    void findByIdForUpdateReturnsCurrentUser() {
+        User user = newUser();
+        repository.add(user);
+        jdbc.update("UPDATE users SET status = 'LOCKED' WHERE id = ?", user.getId());
+        jdbc.update("INSERT INTO user_roles (user_id, role) VALUES (?, 'ADMIN')", user.getId());
+        entityManager.clear();
+
+        assertThat(repository.findByIdForUpdate(user.getId()))
+                .hasValueSatisfying(found -> {
+                    assertThat(found.getStatus()).isEqualTo(UserStatus.LOCKED);
+                    assertThat(found.getRoles())
+                            .containsExactlyInAnyOrder(Role.ATTENDEE, Role.ADMIN);
+                });
+        assertThat(repository.findByIdForUpdate(UUID.randomUUID())).isEmpty();
+    }
+
+    @Test
+    void updateLoginStatePersistsOnlyLoginFields() {
+        User user = newUser();
+        repository.add(user);
+        entityManager.clear();
+        assertThat(repository.findByIdForUpdate(user.getId())).isPresent();
+        Instant updatedAt = NOW.plusSeconds(60);
+        Instant lockedUntil = updatedAt.plusSeconds(900);
+        User loginState =
+                new User(
+                        user.getId(),
+                        Email.of("different@example.com"),
+                        "different-hash",
+                        UserStatus.LOCKED,
+                        Set.of(Role.ADMIN),
+                        5,
+                        lockedUntil,
+                        updatedAt,
+                        updatedAt,
+                        null);
+
+        repository.updateLoginState(loginState);
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(repository.findByEmail(user.getEmail()))
+                .hasValueSatisfying(found -> {
+                    assertThat(found.getFailedLoginCount()).isEqualTo(5);
+                    assertThat(found.getLockedUntil()).isEqualTo(lockedUntil);
+                    assertThat(found.getUpdatedAt()).isEqualTo(updatedAt);
+                    assertThat(found.getCreatedAt()).isEqualTo(user.getCreatedAt());
+                    assertThat(found.getPasswordHash()).isEqualTo(user.getPasswordHash());
+                    assertThat(found.getStatus()).isEqualTo(user.getStatus());
+                    assertThat(found.getRoles()).isEqualTo(user.getRoles());
+                });
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void loginLockAndUpdateRequireAnExistingTransaction() {
+        User user = newUser();
+        assertThatThrownBy(() -> repository.findByIdForUpdate(user.getId()))
+                .isInstanceOf(IllegalTransactionStateException.class);
+        assertThatThrownBy(() -> repository.updateLoginState(user))
+                .isInstanceOf(IllegalTransactionStateException.class);
     }
 
     private User newUser() {
