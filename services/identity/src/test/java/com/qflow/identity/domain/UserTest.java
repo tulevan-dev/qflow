@@ -124,6 +124,20 @@ class UserTest {
         assertThat(clean.recordSuccessfulLogin(now)).isSameAs(clean);
     }
 
+    @Test
+    void temporarilyLockedUserIsStillActive() {
+        Instant now = FIXED_CLOCK.instant();
+        assertThat(user(UserStatus.ACTIVE, 5, now.plusSeconds(60)).isActive()).isTrue();
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = UserStatus.class,
+            names = {"LOCKED", "DELETED"})
+    void lockedAndDeletedUsersAreNotActive(UserStatus status) {
+        assertThat(user(status, 0, null).isActive()).isFalse();
+    }
+
     private static User user(UserStatus status, int failures, Instant lockedUntil) {
         Instant previousUpdate = FIXED_CLOCK.instant().minusSeconds(60);
         return new User(

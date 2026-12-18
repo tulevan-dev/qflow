@@ -77,7 +77,9 @@ class JpaRefreshTokenRepositoryTests {
                                     rs.getObject("created_at", OffsetDateTime.class).toInstant(),
                                     rs.getObject("expires_at", OffsetDateTime.class).toInstant(),
                                     rs.getObject("family_expires_at", OffsetDateTime.class)
-                                            .toInstant());
+                                            .toInstant(),
+                                    null,
+                                    null);
                         },
                         token.id());
         assertThat(stored).isEqualTo(token);

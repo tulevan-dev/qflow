@@ -38,4 +38,15 @@ class SecureRefreshTokenGeneratorTest {
                 .isEqualTo("GeneratedRefreshToken[REDACTED]")
                 .doesNotContain(token.value(), token.hash());
     }
+
+    @Test
+    void hashMatchesHashOfGeneratedToken() {
+        var token = generator.generate();
+        assertThat(generator.hash(token.value())).isEqualTo(token.hash());
+    }
+
+    @Test
+    void hashesArbitraryInputToLowercaseHex() {
+        assertThat(generator.hash("not-a-token")).matches("[0-9a-f]{64}");
+    }
 }
