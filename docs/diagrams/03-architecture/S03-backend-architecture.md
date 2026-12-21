@@ -179,9 +179,10 @@ Ghi chú source: Redis **không** làm source of truth tồn kho ở bản đầ
 ```mermaid
 flowchart TB
   API["api<br/>controller, DTO, exception handler"] --> APP["application<br/>use case, transaction boundary"]
-  APP --> DOM["domain<br/>entity, value object, state machine, domain event, rule thuần"]
+  APP --> DOM["domain<br/>model, value object, state machine, domain event, repository port, rule thuần"]
+  API -->|"đọc model, value object, policy"| DOM
   INFRA["infrastructure<br/>JPA repo, Kafka producer/consumer, gRPC/REST client, Redis"] --> DOM
-  APP --> INFRA
+  INFRA -->|"cài đặt port"| APP
   CFG["config"] -.-> API
   CFG -.-> INFRA
 ```
@@ -227,7 +228,7 @@ mindmap
 
 ## E. Những điều phải nhớ
 - Distributed monolith = `libs/` phình to hoặc service đọc DB của nhau.
-- Domain không import annotation Spring/JPA nặng nề nếu tránh được, nhưng **đừng** tách "domain model ≠ JPA entity" ngay từ đầu (abstraction quá sớm).
+- Domain không import Spring/JPA và **tách** domain model khỏi JPA entity ngay từ đầu theo [ADR-023](../../decisions/ADR-023-java-service-structure.md). Quyết định này thay khuyến nghị ban đầu của Blueprint. Xem [chuẩn cấu trúc service Java](../../architecture/java-service-structure.md).
 - Dev dùng 1 instance Postgres nhiều database/schema nhưng **tách logic nghiêm ngặt**.
 - **SOURCE CHƯA QUY ĐỊNH:** đường đi của webhook qua gateway hay trực tiếp (sơ đồ source vẽ trực tiếp); phạm vi API công khai của inventory/audit dù source nói "Gateway → mọi service"; cách xác thực service-to-service ngoài việc nhắc machine token cho SYSTEM.
 

@@ -215,7 +215,7 @@ service/
  └─ config/
 ```
 
-Domain **không import** Spring/JPA annotation nặng nề nếu có thể; nhưng đừng tách `domain model` ≠ `JPA entity` ngay từ đầu — đó là abstraction quá sớm. Chỉ tách khi thấy đau.
+Domain **không import** Spring/JPA. Domain model tách khỏi JPA entity ngay từ đầu theo [ADR-023](decisions/ADR-023-java-service-structure.md), thay cho khuyến nghị ban đầu là chỉ tách khi thấy đau. Quy tắc chi tiết nằm trong [chuẩn cấu trúc service Java](architecture/java-service-structure.md).
 
 ### 3.7 Monorepo
 
