@@ -1,13 +1,16 @@
 package com.qflow.identity.api.error;
 
+import com.qflow.identity.api.RefreshTokenCookie;
 import com.qflow.identity.domain.EmailAlreadyRegisteredException;
 import com.qflow.identity.domain.InvalidCredentialsException;
+import com.qflow.identity.domain.InvalidRefreshTokenException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.ArrayList;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -42,6 +45,7 @@ public class IdentityExceptionHandler extends ResponseEntityExceptionHandler {
                 HttpStatus.CONFLICT,
                 "email-already-registered",
                 "An account with this email already exists.",
+                HttpHeaders.EMPTY,
                 ex,
                 request);
     }
@@ -53,6 +57,22 @@ public class IdentityExceptionHandler extends ResponseEntityExceptionHandler {
                 HttpStatus.UNAUTHORIZED,
                 "invalid-credentials",
                 "Email or password is incorrect.",
+                HttpHeaders.EMPTY,
+                ex,
+                request);
+    }
+
+    @ExceptionHandler(InvalidRefreshTokenException.class)
+    public ResponseEntity<Object> handleInvalidRefreshToken(
+            InvalidRefreshTokenException ex, WebRequest request) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setCacheControl(CacheControl.noStore());
+        headers.add(HttpHeaders.SET_COOKIE, RefreshTokenCookie.clear().toString());
+        return createProblem(
+                HttpStatus.UNAUTHORIZED,
+                "refresh-token-invalid",
+                "Refresh token is invalid or expired.",
+                headers,
                 ex,
                 request);
     }
@@ -65,6 +85,7 @@ public class IdentityExceptionHandler extends ResponseEntityExceptionHandler {
                     HttpStatus.CONFLICT,
                     "email-already-registered",
                     "An account with this email already exists.",
+                    HttpHeaders.EMPTY,
                     ex,
                     request);
         }
@@ -116,7 +137,12 @@ public class IdentityExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     private ResponseEntity<Object> createProblem(
-            HttpStatus status, String slug, String detail, Exception ex, WebRequest request) {
+            HttpStatus status,
+            String slug,
+            String detail,
+            HttpHeaders extraHeaders,
+            Exception ex,
+            WebRequest request) {
         HttpServletRequest servletRequest = ((ServletWebRequest) request).getRequest();
         ProblemDetail problem =
                 IdentityProblemDetails.create(
@@ -127,7 +153,7 @@ public class IdentityExceptionHandler extends ResponseEntityExceptionHandler {
         return super.handleExceptionInternal(
                 ex,
                 problem,
-                IdentityProblemDetails.headers(HttpHeaders.EMPTY, servletRequest),
+                IdentityProblemDetails.headers(extraHeaders, servletRequest),
                 status,
                 request);
     }

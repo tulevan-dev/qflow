@@ -17,6 +17,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.qflow.identity.api.error.IdentityErrorController;
 import com.qflow.identity.api.error.IdentityExceptionHandler;
 import com.qflow.identity.application.Authenticate;
+import com.qflow.identity.application.RefreshSession;
 import com.qflow.identity.application.RegisterUser;
 import com.qflow.identity.domain.Email;
 import com.qflow.identity.domain.EmailAlreadyRegisteredException;
@@ -57,6 +58,7 @@ class AuthControllerTests {
     @Autowired private MockMvc mockMvc;
     @MockitoBean private RegisterUser registerUser;
     @MockitoBean private Authenticate authenticate;
+    @MockitoBean private RefreshSession refreshSession;
 
     @Test
     void returns201WithIdEmailRolesAndNoHash() throws Exception {
