@@ -62,13 +62,15 @@ infrastructure ──▶ application (port, result), domain
 config ──▶ nối bean và bind properties giữa các tầng (không chứa logic nghiệp vụ)
 ```
 
-- **`domain/` thuần Java**: Cấm import `org.springframework.*`, `jakarta.persistence.*`, `tools.jackson.*`, `com.fasterxml.*`, `api.*`, `application.*`, `infrastructure.*`.
+- **`domain/` thuần Java**: Cấm import `org.springframework.*`, `jakarta.persistence.*`, `tools.jackson.*`, `com.fasterxml.*`, `api.*`, `application.*`, `infrastructure.*`, `config.*`.
 - **`application/` độc lập giao thức và hạ tầng**: Được dùng Spring core/transaction (`@Service`, `@Transactional`), `domain/*`, `config/*Properties`. Cấm import `api.*` (không biết HTTP status, header, cookie, `ResponseEntity`) và cấm import `infrastructure.*`.
 - **`api/` là biên mỏng**: Gọi nghiệp vụ qua `application/usecase/*` (hoặc `application/port/*` chỉ đọc không có logic nghiệp vụ như `JwksProvider`) và bắt `domain/exception/*` để chuyển thành Problem Details.
   - Được đọc domain model, value object, enum và policy để ánh xạ response hoặc validate đầu vào, ví dụ `RegisterResponse.from(User)`, `EmailConstraintValidator` dùng `Email`. Không gọi method chuyển trạng thái của aggregate và không trả thẳng domain model làm response body.
   - Cấm dùng `*Repository`, `*Entity` và mọi lớp khác trong `infrastructure/`. Ngoại lệ duy nhất: `api/error/` được dùng `infrastructure/observability/RequestCorrelation` để đưa correlation ID vào Problem Details.
 - **`infrastructure/` cài đặt port**: Triển khai interface trong `domain/<aggregate>/*Repository` và `application/port/*`. Cấm import `api.*`.
 - **Mức truy cập (visibility)**: Mặc định để **package-private** cho `*Tx`, record giao tiếp nội bộ giữa `*UseCase` và `*Tx`, factory/helper nội bộ của `*Entity` và lớp test JUnit. Chỉ để `public` những gì thực sự là hợp đồng xuyên package.
+
+**Kiểm tra tự động:** `ArchitectureTest` ở package gốc trong `src/test/java` dùng ArchUnit để chặn vi phạm chiều phụ thuộc khi chạy `mvnw verify`. Mẫu nằm ở [Identity](../../services/identity/src/test/java/com/qflow/identity/ArchitectureTest.java). Service mới thêm test này từ PR đầu tiên. Khi đổi rule ở mục này, sửa test trong cùng PR.
 
 ## 3. Quy ước đặt tên bắt buộc
 
@@ -132,4 +134,4 @@ Trong thời gian giữ cấu trúc cũ:
 - File mới đặt cạnh file cùng vai trò và theo cách đặt tên đang có, ví dụ `application/RefreshSession`, `api/dto/LoginResponse` dùng chung cho `/refresh`. Không trộn hai cấu trúc trong một service.
 - Chiều phụ thuộc ở mục 2 vẫn bắt buộc. Các quy tắc về subpackage, tên và mức `package-private` chưa áp dụng.
 - Khi review, không báo lỗi các điểm chưa áp dụng ở trên.
-- PR refactor chỉ di chuyển, đổi tên và chỉnh mức truy cập, không đổi hành vi hay hợp đồng HTTP. Sau khi merge, cập nhật bảng trên.
+- PR refactor chỉ di chuyển, đổi tên và chỉnh mức truy cập, không đổi hành vi hay hợp đồng HTTP. PR này bổ sung vào `ArchitectureTest` các rule về subpackage, tên và mức truy cập. Sau khi merge, cập nhật bảng trên.
