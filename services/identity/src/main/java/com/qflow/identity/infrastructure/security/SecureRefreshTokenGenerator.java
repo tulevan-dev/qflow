@@ -30,7 +30,7 @@ public class SecureRefreshTokenGenerator implements RefreshTokenGenerator {
         try {
             byte[] digest =
                     MessageDigest.getInstance("SHA-256")
-                            .digest(value.getBytes(StandardCharsets.US_ASCII));
+                            .digest(value.getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(digest);
         } catch (NoSuchAlgorithmException ex) {
             throw new IllegalStateException("SHA-256 is unavailable", ex);

@@ -53,17 +53,4 @@ public class RefreshTokenEntity {
         entity.replacedBy = token.replacedBy();
         return entity;
     }
-
-    RefreshToken toDomain() {
-        return new RefreshToken(
-                id,
-                userId,
-                tokenHash,
-                familyId,
-                createdAt,
-                expiresAt,
-                familyExpiresAt,
-                revokedAt,
-                replacedBy);
-    }
 }

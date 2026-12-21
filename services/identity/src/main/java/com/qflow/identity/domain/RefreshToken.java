@@ -49,6 +49,12 @@ public record RefreshToken(
         Objects.requireNonNull(tokenHash, "tokenHash must not be null");
         Objects.requireNonNull(now, "now must not be null");
         Objects.requireNonNull(ttl, "ttl must not be null");
+        if (!ttl.isPositive()) {
+            throw new IllegalArgumentException("ttl must be positive");
+        }
+        if (!now.isBefore(familyExpiresAt)) {
+            throw new IllegalStateException("Refresh token family has expired");
+        }
         Instant candidateExpiry = now.plus(ttl);
         Instant nextExpiry =
                 candidateExpiry.isBefore(familyExpiresAt) ? candidateExpiry : familyExpiresAt;

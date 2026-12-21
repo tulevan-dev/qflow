@@ -1,6 +1,7 @@
 package com.qflow.identity.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -8,6 +9,8 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class RefreshTokenTest {
 
@@ -118,6 +121,31 @@ class RefreshTokenTest {
         RefreshToken next = current.next("new-hash", now.plus(Duration.ofDays(29)), TTL);
 
         assertThat(next.expiresAt()).isEqualTo(current.familyExpiresAt());
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = {0, -1})
+    void nextRejectsNonPositiveTtl(long seconds) {
+        Instant now = FIXED_CLOCK.instant();
+        RefreshToken current = RefreshToken.startFamily(userId, "old-hash", now, TTL, FAMILY_TTL);
+
+        assertThatThrownBy(() -> current.next("new-hash", now, Duration.ofSeconds(seconds)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("ttl must be positive");
+    }
+
+    @Test
+    void nextRejectsExpiredFamily() {
+        Instant now = FIXED_CLOCK.instant();
+        RefreshToken current = RefreshToken.startFamily(userId, "old-hash", now, TTL, FAMILY_TTL);
+
+        assertThatThrownBy(() -> current.next("new-hash", current.familyExpiresAt(), TTL))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("expired");
+        assertThatThrownBy(() ->
+                        current.next("new-hash", current.familyExpiresAt().plusSeconds(1), TTL))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("expired");
     }
 
     private RefreshToken token(Instant expiresAt, Instant revokedAt, UUID replacedBy) {
