@@ -195,6 +195,27 @@ class RefreshTransactionsTest {
         verifyNoInteractions(generator);
     }
 
+    @ParameterizedTest
+    @EnumSource(
+            value = UserStatus.class,
+            names = {"LOCKED", "DELETED"})
+    void reuseRevokesFamilyEvenWhenUserIsInactive(UserStatus status) {
+        RefreshToken rotated =
+                token(
+                        NOW.plusSeconds(3600),
+                        NOW.plus(FAMILY_TTL),
+                        NOW.minusSeconds(30),
+                        UUID.randomUUID());
+        when(tokens.findOwnerByHash(HASH)).thenReturn(Optional.of(USER_ID));
+        when(users.findByIdForUpdate(USER_ID)).thenReturn(Optional.of(user(status, 0, null)));
+        when(tokens.findByHash(HASH)).thenReturn(Optional.of(rotated));
+
+        assertThat(transactions.rotate(HASH)).isEmpty();
+
+        verify(tokens).revokeActiveInFamily(FAMILY_ID, NOW);
+        verifyNoInteractions(generator);
+    }
+
     @Test
     void temporaryLoginLockDoesNotBlockRefresh() {
         User temporarilyLocked = user(UserStatus.ACTIVE, 5, NOW.plus(Duration.ofMinutes(10)));
