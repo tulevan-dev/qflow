@@ -40,6 +40,7 @@ class LoginTx {
     }
 
     @Transactional
+    @SuppressWarnings("PMD.CompareObjectsWithEquals")
     void recordFailedLogin(UUID userId) {
         Optional<User> account = users.findByIdForUpdate(userId);
         if (account.isEmpty()) {
@@ -51,6 +52,7 @@ class LoginTx {
         AuthProperties.Login policy = properties.login();
         User updated =
                 user.recordFailedLogin(policy.maxFailedAttempts(), policy.lockDuration(), now);
+        // User.equals compares by id only; reference inequality detects a login state change.
         if (updated != user) {
             users.updateLoginState(updated);
             if (updated.isTemporarilyLocked(now)) {
@@ -60,6 +62,7 @@ class LoginTx {
     }
 
     @Transactional
+    @SuppressWarnings("PMD.CompareObjectsWithEquals")
     Optional<CommittedSession> startSession(UUID userId) {
         Optional<User> account = users.findByIdForUpdate(userId);
         if (account.isEmpty()) {
@@ -73,6 +76,7 @@ class LoginTx {
         }
 
         User updated = user.recordSuccessfulLogin(now);
+        // User.equals compares by id only; reference inequality detects a login state change.
         if (updated != user) {
             users.updateLoginState(updated);
         }

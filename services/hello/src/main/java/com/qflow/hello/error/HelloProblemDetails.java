@@ -37,13 +37,12 @@ final class HelloProblemDetails {
                                     ? "The server could not complete the request."
                                     : "The request could not be completed.";
                 });
-        if (path.startsWith("//")) {
-            path = "/%2F" + path.substring(2);
-        }
+        String normalizedPath = path.startsWith("//") ? "/%2F" + path.substring(2) : path;
         try {
-            problem.setInstance(URI.create(path));
+            problem.setInstance(URI.create(normalizedPath));
         } catch (IllegalArgumentException ex) {
-            problem.setInstance(URI.create(UriUtils.encodePath(path, StandardCharsets.UTF_8)));
+            problem.setInstance(
+                    URI.create(UriUtils.encodePath(normalizedPath, StandardCharsets.UTF_8)));
         }
         problem.setProperty("correlationId", RequestCorrelation.getOrCreateId(request));
         return problem;

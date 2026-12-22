@@ -26,12 +26,14 @@ public class JpaUserRepository implements UserRepository {
 
     @Override
     @Transactional
+    @SuppressWarnings("PMD.PreserveStackTrace")
     public void add(User user) {
         try {
             entityManager.persist(UserEntity.from(user));
             entityManager.flush();
         } catch (ConstraintViolationException ex) {
             if (violatesUniqueEmailIndex(ex)) {
+                // Intentionally drop DB exception details so submitted email is not propagated.
                 throw new EmailAlreadyRegisteredException();
             }
             throw ex;

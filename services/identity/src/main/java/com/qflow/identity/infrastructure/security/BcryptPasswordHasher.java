@@ -24,9 +24,6 @@ public class BcryptPasswordHasher implements PasswordHasher {
         if (encodedPassword == null || encodedPassword.isBlank()) {
             return false;
         }
-        if (!PasswordPolicy.isValid(rawPassword)) {
-            return false;
-        }
-        return encoder.matches(rawPassword, encodedPassword);
+        return PasswordPolicy.isValid(rawPassword) && encoder.matches(rawPassword, encodedPassword);
     }
 }

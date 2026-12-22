@@ -15,7 +15,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Table;
 import java.time.Instant;
-import java.util.HashSet;
+import java.util.EnumSet;
 import java.util.Set;
 import java.util.UUID;
 import org.hibernate.annotations.DynamicUpdate;
@@ -66,7 +66,7 @@ public class UserEntity {
         entity.email = user.getEmail().value();
         entity.passwordHash = user.getPasswordHash();
         entity.status = user.getStatus();
-        entity.roles = new HashSet<>(user.getRoles());
+        entity.roles = EnumSet.copyOf(user.getRoles());
         entity.createdAt = user.getCreatedAt();
         entity.deletedAt = user.getDeletedAt();
         entity.applyLoginState(user);

@@ -9,11 +9,8 @@ public class PasswordConstraintValidator implements ConstraintValidator<ValidPas
 
     @Override
     public boolean isValid(String value, ConstraintValidatorContext context) {
-        if (value == null) {
-            // Nullability is enforced separately by @NotNull so whitespace-only passphrases remain
-            // allowed.
-            return true;
-        }
-        return PasswordPolicy.isValid(value);
+        // Nullability is enforced separately by @NotNull so whitespace-only passphrases remain
+        // allowed.
+        return value == null || PasswordPolicy.isValid(value);
     }
 }

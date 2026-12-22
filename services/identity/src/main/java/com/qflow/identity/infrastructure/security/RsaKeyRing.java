@@ -12,7 +12,7 @@ import java.util.List;
 import org.springframework.stereotype.Component;
 
 @Component
-public class RsaKeyRing implements JwksProvider {
+public final class RsaKeyRing implements JwksProvider {
 
     private final PublicRsaKey activeKey;
     private final RSAPrivateKey activePrivateKey;

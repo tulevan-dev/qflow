@@ -56,7 +56,7 @@ public class GatewayProblemHandler implements ErrorWebExceptionHandler, ServerRe
                             .addKeyValue("correlationId", id)
                             .addKeyValue("status", status.value());
             if (!(failure instanceof ErrorResponse) || failure.getCause() != null) {
-                event.setCause(failure);
+                event = event.setCause(failure);
             }
             event.log("Gateway request failed");
         }
@@ -124,15 +124,13 @@ public class GatewayProblemHandler implements ErrorWebExceptionHandler, ServerRe
 
     private boolean isInvalidUpstreamResponse(Throwable cause) {
         // Netty can propagate a malformed status line as an unwrapped argument exception.
-        if (!(cause instanceof IllegalArgumentException)) {
-            return false;
-        }
         // Reactor's assembly tracing can retain only the original throwing frame.
-        return Arrays.stream(cause.getStackTrace())
-                .map(StackTraceElement::getClassName)
-                .anyMatch(name ->
-                        name.equals(HttpVersion.class.getName())
-                                || name.equals(HttpResponseDecoder.class.getName()));
+        return cause instanceof IllegalArgumentException
+                && Arrays.stream(cause.getStackTrace())
+                        .map(StackTraceElement::getClassName)
+                        .anyMatch(name ->
+                                name.equals(HttpVersion.class.getName())
+                                        || name.equals(HttpResponseDecoder.class.getName()));
     }
 
     @Override

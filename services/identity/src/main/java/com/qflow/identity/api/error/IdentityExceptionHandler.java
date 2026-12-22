@@ -19,6 +19,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
 import org.springframework.validation.method.ParameterErrors;
+import org.springframework.validation.method.ParameterValidationResult;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -123,10 +124,9 @@ public class IdentityExceptionHandler extends ResponseEntityExceptionHandler {
             populateBadRequestDetails(ex, problem);
         }
         if (status.is5xxServerError()) {
-            logger.error(
-                    "Identity request failed, correlationId="
-                            + problem.getProperties().get("correlationId"),
-                    ex);
+            var properties = problem.getProperties();
+            Object correlationId = properties != null ? properties.get("correlationId") : null;
+            logger.error("Identity request failed, correlationId=" + correlationId, ex);
         }
         return super.handleExceptionInternal(
                 ex,
@@ -184,27 +184,29 @@ public class IdentityExceptionHandler extends ResponseEntityExceptionHandler {
             return errors;
         }
         if (ex instanceof HandlerMethodValidationException validation) {
-            for (var result : validation.getParameterValidationResults()) {
-                if (result instanceof ParameterErrors fields) {
-                    fields.getFieldErrors().forEach(error -> errors.add(toValidationError(error)));
-                } else {
-                    var parameter = result.getMethodParameter();
-                    String field = parameter.getParameterName();
-                    String name = field != null ? field : "arg" + parameter.getParameterIndex();
-                    for (var error : result.getResolvableErrors()) {
-                        String[] codes = error.getCodes();
-                        String code =
-                                codes != null && codes.length > 0
-                                        ? codes[codes.length - 1]
-                                        : "Invalid";
-                        String message = safeMessage(error.getDefaultMessage());
-                        errors.add(new ValidationError(name, code, message));
-                    }
-                }
-            }
+            validation
+                    .getParameterValidationResults()
+                    .forEach(result -> collectParameterErrors(result, errors));
             return errors;
         }
         return null;
+    }
+
+    private void collectParameterErrors(
+            ParameterValidationResult result, List<ValidationError> errors) {
+        if (result instanceof ParameterErrors fields) {
+            fields.getFieldErrors().forEach(error -> errors.add(toValidationError(error)));
+            return;
+        }
+        var parameter = result.getMethodParameter();
+        String field = parameter.getParameterName();
+        String name = field != null ? field : "arg" + parameter.getParameterIndex();
+        for (var error : result.getResolvableErrors()) {
+            String[] codes = error.getCodes();
+            String code = codes != null && codes.length > 0 ? codes[codes.length - 1] : "Invalid";
+            String message = safeMessage(error.getDefaultMessage());
+            errors.add(new ValidationError(name, code, message));
+        }
     }
 
     private ValidationError toValidationError(FieldError error) {

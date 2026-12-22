@@ -13,6 +13,7 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.FieldError;
 import org.springframework.validation.method.ParameterErrors;
+import org.springframework.validation.method.ParameterValidationResult;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -53,10 +54,9 @@ public class HelloExceptionHandler extends ResponseEntityExceptionHandler {
             addValidationErrors(ex, problem);
         }
         if (status.is5xxServerError()) {
-            logger.error(
-                    "Hello request failed, correlationId="
-                            + problem.getProperties().get("correlationId"),
-                    ex);
+            var properties = problem.getProperties();
+            Object correlationId = properties != null ? properties.get("correlationId") : null;
+            logger.error("Hello request failed, correlationId=" + correlationId, ex);
         }
         return super.handleExceptionInternal(
                 ex, problem, HelloProblemDetails.headers(headers, servletRequest), status, request);
@@ -67,23 +67,9 @@ public class HelloExceptionHandler extends ResponseEntityExceptionHandler {
         if (ex instanceof MethodArgumentNotValidException validation) {
             validation.getFieldErrors().forEach(error -> errors.add(toValidationError(error)));
         } else if (ex instanceof HandlerMethodValidationException validation) {
-            for (var result : validation.getParameterValidationResults()) {
-                if (result instanceof ParameterErrors fields) {
-                    fields.getFieldErrors().forEach(error -> errors.add(toValidationError(error)));
-                } else {
-                    var parameter = result.getMethodParameter();
-                    String field = parameter.getParameterName();
-                    String name = field != null ? field : "arg" + parameter.getParameterIndex();
-                    for (var error : result.getResolvableErrors()) {
-                        String[] codes = error.getCodes();
-                        String code =
-                                codes != null && codes.length > 0
-                                        ? codes[codes.length - 1]
-                                        : "Invalid";
-                        errors.add(new ValidationError(name, code, "Invalid value."));
-                    }
-                }
-            }
+            validation
+                    .getParameterValidationResults()
+                    .forEach(result -> collectParameterErrors(result, errors));
         } else {
             return;
         }
@@ -92,6 +78,22 @@ public class HelloExceptionHandler extends ResponseEntityExceptionHandler {
         problem.setDetail("Request contains invalid fields");
         if (!errors.isEmpty()) {
             problem.setProperty("errors", errors);
+        }
+    }
+
+    private void collectParameterErrors(
+            ParameterValidationResult result, List<ValidationError> errors) {
+        if (result instanceof ParameterErrors fields) {
+            fields.getFieldErrors().forEach(error -> errors.add(toValidationError(error)));
+            return;
+        }
+        var parameter = result.getMethodParameter();
+        String field = parameter.getParameterName();
+        String name = field != null ? field : "arg" + parameter.getParameterIndex();
+        for (var error : result.getResolvableErrors()) {
+            String[] codes = error.getCodes();
+            String code = codes != null && codes.length > 0 ? codes[codes.length - 1] : "Invalid";
+            errors.add(new ValidationError(name, code, "Invalid value."));
         }
     }
 
