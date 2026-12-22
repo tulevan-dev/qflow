@@ -5,7 +5,7 @@ description: Tổ chức package 4 tầng, đặt tên class/record/interface/en
 
 # Cấu trúc service Java QFlow
 
-1. Đọc [chuẩn cấu trúc service Java](../../../docs/architecture/java-service-structure.md) trước khi thêm package, class, record, interface, enum hoặc refactor một service nghiệp vụ Spring MVC. Riêng `services/gateway` (WebFlux ở biên) giữ cấu trúc nhẹ `routing/`, `filter/`, `error/`, `observability/`, `config/`. Với `identity` và `hello`, đọc mục 6 của chuẩn trước: khi PR refactor riêng chưa merge, giữ package và tên hiện có, chỉ áp dụng chiều phụ thuộc ở bước 4.
+1. Đọc [chuẩn cấu trúc service Java](../../../docs/architecture/java-service-structure.md) trước khi thêm package, class, record, interface, enum hoặc refactor một service nghiệp vụ Spring MVC. Riêng `services/gateway` (WebFlux ở biên) giữ cấu trúc nhẹ `routing/`, `filter/`, `error/`, `observability/`, `config/`. `identity` đã áp dụng toàn bộ chuẩn (có `ArchitectureTest` kiểm tự động). Với `hello`, đọc mục 6 của chuẩn trước: khi PR refactor riêng chưa merge, giữ package và tên hiện có, chỉ áp dụng chiều phụ thuộc ở bước 4.
 2. Chia đúng 4 tầng kèm subpackage rõ vai trò:
    - `api/<feature>/`, `api/error/`, `api/validation/` (không gom chung `api/dto/` toàn service).
    - `application/usecase/<feature>/`, `application/port/`, `application/result/` (không xả phẳng vào `application/`).

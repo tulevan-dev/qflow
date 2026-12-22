@@ -126,12 +126,12 @@ Ví dụ đọc luồng Refresh trong `services/identity`:
 | Phạm vi | Áp dụng |
 | --- | --- |
 | Service mới từ Phase 2 | Toàn bộ chuẩn ngay từ PR đầu tiên |
-| `identity`, gồm mọi task còn lại của P1-T07 | Giữ package và tên theo cấu trúc hiện có cho đến khi PR `refactor(identity)` riêng được merge. PR này làm sau khi T07 merge. Từ đó áp dụng toàn bộ chuẩn |
+| `identity` | Đã áp dụng toàn bộ chuẩn (subpackage, tên, mức truy cập và chiều phụ thuộc đều được kiểm bằng `ArchitectureTest`) |
 | `hello` | Giữ cấu trúc hiện có cho đến khi có PR `refactor(hello)` riêng |
 
-Trong thời gian giữ cấu trúc cũ:
+Trong thời gian một service cũ chưa chạy PR refactor:
 
-- File mới đặt cạnh file cùng vai trò và theo cách đặt tên đang có, ví dụ `application/RefreshSession`, `api/dto/LoginResponse` dùng chung cho `/refresh`. Không trộn hai cấu trúc trong một service.
-- Chiều phụ thuộc ở mục 2 vẫn bắt buộc. Các quy tắc về subpackage, tên và mức `package-private` chưa áp dụng.
+- File mới đặt cạnh file cùng vai trò và theo cách đặt tên đang có trong service đó. Không trộn hai cấu trúc trong một service.
+- Chiều phụ thuộc ở mục 2 vẫn bắt buộc. Các quy tắc về subpackage, tên và mức `package-private` áp dụng khi PR refactor của service đó được merge.
 - Khi review, không báo lỗi các điểm chưa áp dụng ở trên.
 - PR refactor chỉ di chuyển, đổi tên và chỉnh mức truy cập, không đổi hành vi hay hợp đồng HTTP. PR này bổ sung vào `ArchitectureTest` các rule về subpackage, tên và mức truy cập. Sau khi merge, cập nhật bảng trên.
