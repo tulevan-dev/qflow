@@ -11,8 +11,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.nimbusds.jose.jwk.RSAKey;
 import com.qflow.identity.api.error.IdentityErrorController;
 import com.qflow.identity.api.error.IdentityExceptionHandler;
-import com.qflow.identity.application.JwksProvider;
-import com.qflow.identity.application.PublicRsaKey;
+import com.qflow.identity.application.port.JwksProvider;
+import com.qflow.identity.application.result.PublicRsaKey;
 import com.qflow.identity.infrastructure.observability.IdentityCorrelationFilter;
 import com.qflow.identity.infrastructure.observability.RequestCorrelation;
 import com.qflow.identity.support.TestRsaKeys;

@@ -1,7 +1,7 @@
 package com.qflow.identity.infrastructure.security;
 
-import com.qflow.identity.application.GeneratedRefreshToken;
-import com.qflow.identity.application.RefreshTokenGenerator;
+import com.qflow.identity.application.port.RefreshTokenGenerator;
+import com.qflow.identity.application.result.GeneratedRefreshToken;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;

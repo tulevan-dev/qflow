@@ -1,7 +1,7 @@
 package com.qflow.identity.api.dto;
 
-import com.qflow.identity.domain.Role;
-import com.qflow.identity.domain.User;
+import com.qflow.identity.domain.user.Role;
+import com.qflow.identity.domain.user.User;
 import java.util.Set;
 import java.util.UUID;
 

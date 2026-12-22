@@ -1,7 +1,7 @@
 package com.qflow.identity.api.dto;
 
 import com.nimbusds.jose.util.Base64URL;
-import com.qflow.identity.application.PublicRsaKey;
+import com.qflow.identity.application.result.PublicRsaKey;
 
 public record RsaPublicJwk(String kty, String use, String alg, String kid, String n, String e) {
 

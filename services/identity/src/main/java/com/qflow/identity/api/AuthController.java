@@ -6,11 +6,11 @@ import com.qflow.identity.api.dto.LoginRequest;
 import com.qflow.identity.api.dto.LoginResponse;
 import com.qflow.identity.api.dto.RegisterRequest;
 import com.qflow.identity.api.dto.RegisterResponse;
-import com.qflow.identity.application.Authenticate;
-import com.qflow.identity.application.AuthenticatedSession;
-import com.qflow.identity.application.RefreshSession;
-import com.qflow.identity.application.RegisterUser;
-import com.qflow.identity.domain.User;
+import com.qflow.identity.application.result.AuthenticatedSession;
+import com.qflow.identity.application.usecase.auth.LoginUseCase;
+import com.qflow.identity.application.usecase.auth.RefreshTokenUseCase;
+import com.qflow.identity.application.usecase.auth.RegisterUserUseCase;
+import com.qflow.identity.domain.user.User;
 import jakarta.servlet.http.Cookie;
 import jakarta.validation.Valid;
 import org.jspecify.annotations.Nullable;
@@ -29,12 +29,14 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/auth")
 public class AuthController {
 
-    private final RegisterUser registerUser;
-    private final Authenticate authenticate;
-    private final RefreshSession refreshSession;
+    private final RegisterUserUseCase registerUser;
+    private final LoginUseCase authenticate;
+    private final RefreshTokenUseCase refreshSession;
 
     public AuthController(
-            RegisterUser registerUser, Authenticate authenticate, RefreshSession refreshSession) {
+            RegisterUserUseCase registerUser,
+            LoginUseCase authenticate,
+            RefreshTokenUseCase refreshSession) {
         this.registerUser = registerUser;
         this.authenticate = authenticate;
         this.refreshSession = refreshSession;

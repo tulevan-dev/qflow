@@ -1,6 +1,6 @@
 package com.qflow.identity.api.dto;
 
-import com.qflow.identity.application.IssuedAccessToken;
+import com.qflow.identity.application.result.IssuedAccessToken;
 
 public record LoginResponse(String accessToken, String tokenType, long expiresIn) {
 

@@ -1,6 +1,6 @@
 package com.qflow.identity.api.validation;
 
-import com.qflow.identity.domain.Email;
+import com.qflow.identity.domain.user.Email;
 import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
 

@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import com.jayway.jsonpath.JsonPath;
-import com.qflow.identity.domain.UserStatus;
+import com.qflow.identity.domain.user.UserStatus;
 import com.qflow.identity.infrastructure.observability.RequestCorrelation;
 import com.qflow.identity.support.TestJwtProperties;
 import java.nio.charset.StandardCharsets;

@@ -17,12 +17,12 @@ import com.qflow.identity.api.dto.LoginRequest;
 import com.qflow.identity.api.dto.LoginResponse;
 import com.qflow.identity.api.error.IdentityErrorController;
 import com.qflow.identity.api.error.IdentityExceptionHandler;
-import com.qflow.identity.application.Authenticate;
-import com.qflow.identity.application.AuthenticatedSession;
-import com.qflow.identity.application.IssuedAccessToken;
-import com.qflow.identity.application.RefreshSession;
-import com.qflow.identity.application.RegisterUser;
-import com.qflow.identity.domain.InvalidCredentialsException;
+import com.qflow.identity.application.result.AuthenticatedSession;
+import com.qflow.identity.application.result.IssuedAccessToken;
+import com.qflow.identity.application.usecase.auth.LoginUseCase;
+import com.qflow.identity.application.usecase.auth.RefreshTokenUseCase;
+import com.qflow.identity.application.usecase.auth.RegisterUserUseCase;
+import com.qflow.identity.domain.exception.InvalidCredentialsException;
 import com.qflow.identity.infrastructure.observability.IdentityCorrelationFilter;
 import com.qflow.identity.infrastructure.observability.RequestCorrelation;
 import jakarta.servlet.http.Cookie;
@@ -61,9 +61,9 @@ class LoginControllerTests {
             "https://qflow.local/problems/validation-error";
 
     @Autowired private MockMvc mockMvc;
-    @MockitoBean private RegisterUser registerUser;
-    @MockitoBean private Authenticate authenticate;
-    @MockitoBean private RefreshSession refreshSession;
+    @MockitoBean private RegisterUserUseCase registerUser;
+    @MockitoBean private LoginUseCase authenticate;
+    @MockitoBean private RefreshTokenUseCase refreshSession;
 
     @Test
     void returnsSessionBodyCookieAndNoStore() throws Exception {

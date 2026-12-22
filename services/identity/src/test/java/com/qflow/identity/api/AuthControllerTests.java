@@ -16,12 +16,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.qflow.identity.api.error.IdentityErrorController;
 import com.qflow.identity.api.error.IdentityExceptionHandler;
-import com.qflow.identity.application.Authenticate;
-import com.qflow.identity.application.RefreshSession;
-import com.qflow.identity.application.RegisterUser;
-import com.qflow.identity.domain.Email;
-import com.qflow.identity.domain.EmailAlreadyRegisteredException;
-import com.qflow.identity.domain.User;
+import com.qflow.identity.application.usecase.auth.LoginUseCase;
+import com.qflow.identity.application.usecase.auth.RefreshTokenUseCase;
+import com.qflow.identity.application.usecase.auth.RegisterUserUseCase;
+import com.qflow.identity.domain.exception.EmailAlreadyRegisteredException;
+import com.qflow.identity.domain.user.Email;
+import com.qflow.identity.domain.user.User;
 import com.qflow.identity.infrastructure.observability.IdentityCorrelationFilter;
 import com.qflow.identity.infrastructure.observability.RequestCorrelation;
 import java.time.Instant;
@@ -56,9 +56,9 @@ class AuthControllerTests {
     private static final Instant NOW = Instant.parse("2026-12-04T08:00:00Z");
 
     @Autowired private MockMvc mockMvc;
-    @MockitoBean private RegisterUser registerUser;
-    @MockitoBean private Authenticate authenticate;
-    @MockitoBean private RefreshSession refreshSession;
+    @MockitoBean private RegisterUserUseCase registerUser;
+    @MockitoBean private LoginUseCase authenticate;
+    @MockitoBean private RefreshTokenUseCase refreshSession;
 
     @Test
     void returns201WithIdEmailRolesAndNoHash() throws Exception {

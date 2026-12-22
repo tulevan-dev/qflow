@@ -3,7 +3,7 @@ package com.qflow.identity.infrastructure.security;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.qflow.identity.application.PublicRsaKey;
+import com.qflow.identity.application.result.PublicRsaKey;
 import com.qflow.identity.config.JwtProperties;
 import com.qflow.identity.config.JwtProperties.SigningKey;
 import com.qflow.identity.config.JwtProperties.VerificationKey;

@@ -3,7 +3,7 @@ package com.qflow.identity.api;
 import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
 
 import com.qflow.identity.api.dto.JwksResponse;
-import com.qflow.identity.application.JwksProvider;
+import com.qflow.identity.application.port.JwksProvider;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 

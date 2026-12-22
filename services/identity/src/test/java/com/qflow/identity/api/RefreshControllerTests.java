@@ -16,12 +16,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.qflow.identity.api.error.IdentityErrorController;
 import com.qflow.identity.api.error.IdentityExceptionHandler;
-import com.qflow.identity.application.Authenticate;
-import com.qflow.identity.application.AuthenticatedSession;
-import com.qflow.identity.application.IssuedAccessToken;
-import com.qflow.identity.application.RefreshSession;
-import com.qflow.identity.application.RegisterUser;
-import com.qflow.identity.domain.InvalidRefreshTokenException;
+import com.qflow.identity.application.result.AuthenticatedSession;
+import com.qflow.identity.application.result.IssuedAccessToken;
+import com.qflow.identity.application.usecase.auth.LoginUseCase;
+import com.qflow.identity.application.usecase.auth.RefreshTokenUseCase;
+import com.qflow.identity.application.usecase.auth.RegisterUserUseCase;
+import com.qflow.identity.domain.exception.InvalidRefreshTokenException;
 import com.qflow.identity.infrastructure.observability.IdentityCorrelationFilter;
 import com.qflow.identity.infrastructure.observability.RequestCorrelation;
 import jakarta.servlet.http.Cookie;
@@ -58,9 +58,9 @@ class RefreshControllerTests {
     private static final Instant NOW = Instant.parse("2026-12-17T12:00:00Z");
 
     @Autowired private MockMvc mockMvc;
-    @MockitoBean private RegisterUser registerUser;
-    @MockitoBean private Authenticate authenticate;
-    @MockitoBean private RefreshSession refreshSession;
+    @MockitoBean private RegisterUserUseCase registerUser;
+    @MockitoBean private LoginUseCase authenticate;
+    @MockitoBean private RefreshTokenUseCase refreshSession;
 
     @Test
     void returnsSessionAndRotatedCookie() throws Exception {

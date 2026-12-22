@@ -1,6 +1,6 @@
 package com.qflow.identity.api.dto;
 
-import com.qflow.identity.application.PublicRsaKey;
+import com.qflow.identity.application.result.PublicRsaKey;
 import java.util.List;
 
 public record JwksResponse(List<RsaPublicJwk> keys) {

@@ -1,9 +1,9 @@
 package com.qflow.identity.infrastructure.persistence;
 
-import com.qflow.identity.domain.Email;
-import com.qflow.identity.domain.EmailAlreadyRegisteredException;
-import com.qflow.identity.domain.User;
-import com.qflow.identity.domain.UserRepository;
+import com.qflow.identity.domain.exception.EmailAlreadyRegisteredException;
+import com.qflow.identity.domain.user.Email;
+import com.qflow.identity.domain.user.User;
+import com.qflow.identity.domain.user.UserRepository;
 import jakarta.persistence.EntityManager;
 import java.util.Locale;
 import java.util.Optional;

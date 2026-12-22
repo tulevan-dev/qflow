@@ -1,9 +1,9 @@
 package com.qflow.identity.infrastructure.persistence;
 
-import com.qflow.identity.domain.Email;
-import com.qflow.identity.domain.Role;
-import com.qflow.identity.domain.User;
-import com.qflow.identity.domain.UserStatus;
+import com.qflow.identity.domain.user.Email;
+import com.qflow.identity.domain.user.Role;
+import com.qflow.identity.domain.user.User;
+import com.qflow.identity.domain.user.UserStatus;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
