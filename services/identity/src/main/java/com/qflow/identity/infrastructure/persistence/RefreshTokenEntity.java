@@ -1,6 +1,6 @@
 package com.qflow.identity.infrastructure.persistence;
 
-import com.qflow.identity.domain.RefreshToken;
+import com.qflow.identity.domain.token.RefreshToken;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;

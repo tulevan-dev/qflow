@@ -1,9 +1,9 @@
 package com.qflow.identity.api.error;
 
-import com.qflow.identity.api.RefreshTokenCookie;
-import com.qflow.identity.domain.EmailAlreadyRegisteredException;
-import com.qflow.identity.domain.InvalidCredentialsException;
-import com.qflow.identity.domain.InvalidRefreshTokenException;
+import com.qflow.identity.api.auth.RefreshTokenCookie;
+import com.qflow.identity.domain.exception.EmailAlreadyRegisteredException;
+import com.qflow.identity.domain.exception.InvalidCredentialsException;
+import com.qflow.identity.domain.exception.InvalidRefreshTokenException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.ArrayList;
 import java.util.List;

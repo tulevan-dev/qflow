@@ -209,7 +209,7 @@ flowchart TB
 - **Mục tiêu:** Thu hồi phiên, idempotent.
 - **Kiến thức cần hiểu:** Revoke family, xóa cookie đúng thuộc tính, trade-off của JWT stateless.
 - **Input / Output:** Input: T07. Output: `POST logout` theo PH1-D13.
-- **File/module dự kiến (đề xuất):** `application/Logout, api/AuthController`
+- **File/module dự kiến (đề xuất):** `application/usecase/auth/LogoutUseCase, api/auth/AuthController`
 - **Dependency:** T07
 - **Các bước:**
   1. Tìm token theo hash, revoke family nếu có
@@ -229,7 +229,7 @@ flowchart TB
 - **Mục tiêu:** identity tự verify JWT, ánh xạ role đúng, bảo vệ endpoint bằng method security.
 - **Kiến thức cần hiểu:** Spring Security filter chain, resource server, JwtAuthenticationConverter, tiền tố ROLE_, @PreAuthorize.
 - **Input / Output:** Input: T05. Output: `GET me`, `PUT roles`, `PATCH status` bảo vệ đúng.
-- **File/module dự kiến (đề xuất):** `config/SecurityConfig, api/UserController, api/AdminController, application/ManageRoles`
+- **File/module dự kiến (đề xuất):** `config/SecurityConfig, api/user/UserController, api/admin/AdminUserController, application/usecase/admin/ManageRolesUseCase`
 - **Dependency:** T05
 - **Các bước:**
   1. Cấu hình resource server verify RS256 theo JWKS/khóa nội bộ, ép `alg`
@@ -254,7 +254,7 @@ flowchart TB
 - **Mục tiêu:** Nộp hồ sơ và ADMIN duyệt.
 - **Kiến thức cần hiểu:** State machine nhỏ, transaction đa bảng, separation of duties, hiệu lực role sau refresh.
 - **Input / Output:** Input: T09. Output: endpoint #7–#11 theo PH1-D16, D17.
-- **File/module dự kiến (đề xuất):** `domain/OrganizerProfile, application/OrganizerApplication, api/OrganizerController, api/AdminController`
+- **File/module dự kiến (đề xuất):** `domain/organizer/OrganizerProfile, application/usecase/organizer/*UseCase, api/organizer/OrganizerController, api/admin/*Controller`
 - **Dependency:** T09
 - **Các bước:**
   1. Nộp hồ sơ: chặn nộp khi đã có hồ sơ mở
@@ -419,7 +419,7 @@ flowchart TB
   - Quên bật health
 
 ## 13.1 Skeleton (chỉ chữ ký, chưa có logic) — ĐỀ XUẤT BỔ SUNG
-Chỉ đưa sau khi thiết kế đã rõ. Bạn tự viết phần thân; các interface dưới đây là gợi ý tên và ranh giới.
+Chỉ đưa sau khi thiết kế đã rõ. Bạn tự viết phần thân; các interface dưới đây là gợi ý ranh giới. Tên và package thực tế theo [chuẩn cấu trúc service Java](../../architecture/java-service-structure.md), ví dụ `Logout` thành `LogoutUseCase`.
 
 ```java
 // application

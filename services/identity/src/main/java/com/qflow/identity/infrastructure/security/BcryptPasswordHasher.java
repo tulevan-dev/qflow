@@ -1,7 +1,7 @@
 package com.qflow.identity.infrastructure.security;
 
-import com.qflow.identity.domain.PasswordHasher;
-import com.qflow.identity.domain.PasswordPolicy;
+import com.qflow.identity.application.port.PasswordHasher;
+import com.qflow.identity.domain.user.PasswordPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Component;
 

@@ -1,7 +1,7 @@
 package com.qflow.identity.infrastructure.security;
 
-import com.qflow.identity.application.JwksProvider;
-import com.qflow.identity.application.PublicRsaKey;
+import com.qflow.identity.application.port.JwksProvider;
+import com.qflow.identity.application.result.PublicRsaKey;
 import com.qflow.identity.config.JwtProperties;
 import com.qflow.identity.config.JwtProperties.VerificationKey;
 import java.security.interfaces.RSAPrivateCrtKey;

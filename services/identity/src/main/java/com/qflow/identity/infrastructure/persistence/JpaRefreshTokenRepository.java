@@ -1,7 +1,7 @@
 package com.qflow.identity.infrastructure.persistence;
 
-import com.qflow.identity.domain.RefreshToken;
-import com.qflow.identity.domain.RefreshTokenRepository;
+import com.qflow.identity.domain.token.RefreshToken;
+import com.qflow.identity.domain.token.RefreshTokenRepository;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.util.Objects;
@@ -51,7 +51,7 @@ public class JpaRefreshTokenRepository implements RefreshTokenRepository {
         return Optional.ofNullable(
                 entityManager
                         .createQuery(
-                                "select new com.qflow.identity.domain.RefreshToken("
+                                "select new com.qflow.identity.domain.token.RefreshToken("
                                         + "t.id, t.userId, t.tokenHash, t.familyId, "
                                         + "t.createdAt, t.expiresAt, t.familyExpiresAt, "
                                         + "t.revokedAt, t.replacedBy) "

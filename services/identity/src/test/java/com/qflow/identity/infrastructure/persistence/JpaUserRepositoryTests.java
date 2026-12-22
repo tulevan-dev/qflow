@@ -3,12 +3,12 @@ package com.qflow.identity.infrastructure.persistence;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.qflow.identity.domain.Email;
-import com.qflow.identity.domain.EmailAlreadyRegisteredException;
-import com.qflow.identity.domain.Role;
-import com.qflow.identity.domain.User;
-import com.qflow.identity.domain.UserRepository;
-import com.qflow.identity.domain.UserStatus;
+import com.qflow.identity.domain.exception.EmailAlreadyRegisteredException;
+import com.qflow.identity.domain.user.Email;
+import com.qflow.identity.domain.user.Role;
+import com.qflow.identity.domain.user.User;
+import com.qflow.identity.domain.user.UserRepository;
+import com.qflow.identity.domain.user.UserStatus;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.time.OffsetDateTime;

@@ -1,6 +1,6 @@
 package com.qflow.identity.api.validation;
 
-import com.qflow.identity.domain.PasswordPolicy;
+import com.qflow.identity.domain.user.PasswordPolicy;
 import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
 

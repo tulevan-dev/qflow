@@ -3,11 +3,11 @@ package com.qflow.identity.infrastructure.persistence;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.qflow.identity.domain.Email;
-import com.qflow.identity.domain.RefreshToken;
-import com.qflow.identity.domain.RefreshTokenRepository;
-import com.qflow.identity.domain.User;
-import com.qflow.identity.domain.UserRepository;
+import com.qflow.identity.domain.token.RefreshToken;
+import com.qflow.identity.domain.token.RefreshTokenRepository;
+import com.qflow.identity.domain.user.Email;
+import com.qflow.identity.domain.user.User;
+import com.qflow.identity.domain.user.UserRepository;
 import jakarta.persistence.EntityManager;
 import java.time.Duration;
 import java.time.Instant;
