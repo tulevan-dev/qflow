@@ -22,7 +22,12 @@
         <exclude name="ImplicitFunctionalInterface"/>
     </rule>
 
-    <rule ref="category/java/multithreading.xml"/>
+    <!-- Excluded rules flag every HashMap, Runnable/Thread, or volatile, even in correct code. -->
+    <rule ref="category/java/multithreading.xml">
+        <exclude name="AvoidUsingVolatile"/>
+        <exclude name="DoNotUseThreads"/>
+        <exclude name="UseConcurrentHashMap"/>
+    </rule>
 
     <rule ref="category/java/performance.xml">
         <exclude name="AvoidInstantiatingObjectsInLoops"/>

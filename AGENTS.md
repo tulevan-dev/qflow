@@ -14,6 +14,7 @@
 
 - Dùng Java 21 và Maven Wrapper ở root. Đọc parent POM, POM module và test lân cận trước khi dùng dependency, import hoặc annotation từ ví dụ cộng đồng. Repo hiện dùng Spring Boot 4.1.2. Nếu cần thay bean trong test Spring, kiểm tra `@MockitoBean` của Spring Test thay cho `@MockBean` trong ví dụ cũ.
 - Với thay đổi Java hoặc build, chạy lệnh tương ứng CI từ root. PowerShell dùng `.\mvnw.cmd -B spotless:check verify`, Bash dùng `./mvnw -B spotless:check verify`. Khi chỉ sửa tài liệu hoặc cấu hình agent, kiểm tra định dạng, liên kết và cấu hình liên quan. Báo rõ các kiểm tra thực sự đã chạy.
+- `verify` chạy thêm Checkstyle, PMD và SpotBugs với cấu hình trong `tools/quality/`. Khi có vi phạm, sửa code trước. Chỉ tắt cảnh báo khi code đúng có chủ đích: dùng `@SuppressWarnings` nêu đúng tên rule ở phạm vi hẹp nhất (ví dụ `"PMD.PreserveStackTrace"`), kèm comment giải thích lý do. Với SpotBugs, thêm `<Match>` theo class và bug pattern vào `spotbugs-exclude.xml`.
 - Dùng [.env.example](.env.example) và [hướng dẫn Compose](docs/deployment/local-compose.md) để cấu hình local. Giữ thông tin xác thực ngoài Git và log.
 
 ## Cách dùng skill

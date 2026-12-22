@@ -38,6 +38,16 @@ Mở [Swagger UI](http://127.0.0.1:8080/swagger-ui.html) để xem hợp đồng
 
 Trong PowerShell, chạy `.\mvnw.cmd -B spotless:check verify`.
 
+Lệnh này chạy test, kiểm tra format bằng Spotless và ba công cụ phân tích tĩnh. CI chạy cùng lệnh trên pull request.
+
+| Công cụ | Phạm vi | Kiểm tra | Cấu hình |
+| --- | --- | --- | --- |
+| Checkstyle | Source chính và test | Quy ước code: tên, import, dấu ngoặc, `System.out` | [checkstyle.xml](tools/quality/checkstyle.xml) |
+| PMD | Source chính | Mẫu code dễ sai: `catch` rỗng, so chuỗi bằng `==`, tài nguyên chưa đóng | [pmd-ruleset.xml](tools/quality/pmd-ruleset.xml) |
+| SpotBugs | Bytecode chính | Bug: so sánh khác kiểu, bỏ quên giá trị trả về | [spotbugs-exclude.xml](tools/quality/spotbugs-exclude.xml) |
+
+Để chỉ chạy format và phân tích tĩnh, không cần Docker, thêm `-DskipTests` vào lệnh trên. Lỗi format sửa bằng `./mvnw spotless:apply`.
+
 ## Dừng hệ thống
 
 ```bash
