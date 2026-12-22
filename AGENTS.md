@@ -8,6 +8,7 @@
 - Giữ nguyên migration đã áp dụng. Đưa thay đổi schema vào migration versioned mới trong module sở hữu. Xem [quy ước Flyway](docs/database/migrations.md).
 - Tạo migration versioned mới bằng `python tools/migrations/migration.py create <service> "<description>"`. Tên file dùng `VyyyyMMddHHmmssSSS__snake_case.sql` với timestamp UTC. Giữ nguyên các migration versioned trên nhánh đích và chạy `check --base <target-ref>` trước PR.
 - Áp dụng [chuẩn thời gian QFlow](docs/architecture/date-time-standard.md) khi thiết kế hoặc sửa timestamp, deadline, múi giờ, cấu hình runtime và kiểm thử phụ thuộc đồng hồ.
+- Áp dụng [chuẩn cấu trúc service Java](docs/architecture/java-service-structure.md) (và skill `qflow-service-structure`) khi tạo mới, mở rộng hoặc refactor package, class, record, interface và test trong các service nghiệp vụ.
 
 ## Build và kiểm chứng
 
@@ -18,7 +19,7 @@
 ## Cách dùng skill
 
 - Thứ tự ưu tiên: tài liệu và mã nguồn QFlow, rồi skill `qflow-*`, rồi skill cộng đồng. Khi skill cộng đồng mâu thuẫn với QFlow, làm theo QFlow. Ví dụ: repo dùng Spring Data JDBC nên chuyển ví dụ JPA sang JDBC, migration theo `qflow-flyway`, kiểm thử theo `qflow-testing`.
-- Các skill `qflow-*` hướng dẫn thay đổi kiến trúc, migration, review, testing, Git và triển khai task. Superpowers hỗ trợ quy trình (brainstorming, plan, TDD, debugging, review). Các skill Spring Boot 4, PostgreSQL, observability, CI/CD và frontend hỗ trợ tra cứu, với ví dụ được đối chiếu theo module và phiên bản trong POM.
+- Các skill `qflow-*` hướng dẫn thay đổi kiến trúc, cấu trúc service & đặt tên, migration, review, testing, Git và triển khai task. Superpowers hỗ trợ quy trình (brainstorming, plan, TDD, debugging, review). Các skill Spring Boot 4, PostgreSQL, observability, CI/CD và frontend hỗ trợ tra cứu, với ví dụ được đối chiếu theo module và phiên bản trong POM.
 - Mọi skill nằm phẳng trong `.agents/skills/<tên>/SKILL.md`, là nguồn chuẩn cho Codex và Antigravity. Claude Code chỉ đọc `.claude/skills/`, là bản sao do script tạo. Chỉ sửa skill trong `.agents/skills/`, sau đó chạy `python tools/skills/sync_skills.py`. CI chạy `python tools/skills/sync_skills.py --check` để chặn hai thư mục lệch nhau.
 - Với Superpowers, tham chiếu dạng `superpowers:<tên>` trỏ đến skill `<tên>` trong `.agents/skills/`. Khi cần dùng quy trình Superpowers, đọc `using-superpowers`.
 - Nguồn, phiên bản, giấy phép và cách cập nhật từng skill vendored nằm trong [SOURCES.md](.agents/skills/SOURCES.md). Mỗi skill vendored giữ file `LICENSE` của bộ gốc.

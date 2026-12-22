@@ -78,8 +78,12 @@ public final class User {
         return lockedUntil != null && now.isBefore(lockedUntil);
     }
 
+    public boolean isActive() {
+        return status == UserStatus.ACTIVE;
+    }
+
     public boolean canAuthenticate(Instant now) {
-        return status == UserStatus.ACTIVE && !isTemporarilyLocked(now);
+        return isActive() && !isTemporarilyLocked(now);
     }
 
     public User recordFailedLogin(int maxFailedAttempts, Duration lockDuration, Instant now) {

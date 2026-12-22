@@ -38,4 +38,26 @@ class SecureRefreshTokenGeneratorTest {
                 .isEqualTo("GeneratedRefreshToken[REDACTED]")
                 .doesNotContain(token.value(), token.hash());
     }
+
+    @Test
+    void hashMatchesHashOfGeneratedToken() {
+        var token = generator.generate();
+        assertThat(generator.hash(token.value())).isEqualTo(token.hash());
+    }
+
+    @Test
+    void hashesArbitraryInputToLowercaseHex() {
+        assertThat(generator.hash("not-a-token")).matches("[0-9a-f]{64}");
+    }
+
+    @Test
+    void hashesDistinctNonAsciiInputsDifferently() throws NoSuchAlgorithmException {
+        String first = generator.hash("token-á");
+        String second = generator.hash("token-é");
+
+        byte[] expectedDigest =
+                MessageDigest.getInstance("SHA-256")
+                        .digest("token-á".getBytes(StandardCharsets.UTF_8));
+        assertThat(first).isEqualTo(HexFormat.of().formatHex(expectedDigest)).isNotEqualTo(second);
+    }
 }

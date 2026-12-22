@@ -32,6 +32,12 @@ public class RefreshTokenEntity {
     @Column(name = "family_expires_at", nullable = false)
     private Instant familyExpiresAt;
 
+    @Column(name = "revoked_at")
+    private Instant revokedAt;
+
+    @Column(name = "replaced_by")
+    private UUID replacedBy;
+
     protected RefreshTokenEntity() {}
 
     static RefreshTokenEntity from(RefreshToken token) {
@@ -43,6 +49,8 @@ public class RefreshTokenEntity {
         entity.createdAt = token.createdAt();
         entity.expiresAt = token.expiresAt();
         entity.familyExpiresAt = token.familyExpiresAt();
+        entity.revokedAt = token.revokedAt();
+        entity.replacedBy = token.replacedBy();
         return entity;
     }
 }

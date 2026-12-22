@@ -1,0 +1,116 @@
+info:
+  name: "401 reused refresh token revokes family"
+  type: http
+  seq: 21
+
+http:
+  method: POST
+  url: "{{identityBaseUrl}}/api/v1/auth/refresh"
+  headers:
+    - name: Accept
+      value: "application/json"
+    - name: Origin
+      value: "http://localhost:3000"
+    - name: X-QFlow-CSRF
+      value: "1"
+    - name: Cookie
+      value: "refresh_token={{reusedToken}}"
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        await bru.cookies.jar().clear();
+
+        const send = async (config) => {
+          try {
+            return await bru.sendRequest(config);
+          } catch (error) {
+            return error.response || { status: error.status, headers: {} };
+          }
+        };
+
+        const extractToken = (response) => {
+          const cookies = [].concat(response.headers?.['set-cookie'] || []);
+          const match = cookies
+            .map((cookie) => cookie.match(/^refresh_token=([A-Za-z0-9_-]{43});/))
+            .find(Boolean);
+          return match ? match[1] : '';
+        };
+
+        const unique = `${Date.now()}.${Math.floor(Math.random() * 1e9)}`;
+        const email = `qa.${unique}@example.com`;
+        const password = bru.getEnvVar('testPassword');
+
+        const registered = await send({
+          method: 'POST',
+          url: bru.interpolate('{{identityBaseUrl}}/api/v1/auth/register'),
+          headers: { 'Content-Type': 'application/json' },
+          data: { email, password }
+        });
+        bru.setVar('seedStatus', registered.status);
+
+        const loggedIn = await send({
+          method: 'POST',
+          url: bru.interpolate('{{identityBaseUrl}}/api/v1/auth/login'),
+          headers: { 'Content-Type': 'application/json' },
+          data: { email, password }
+        });
+        bru.setVar('loginStatus', loggedIn.status);
+        const initialToken = extractToken(loggedIn);
+        bru.setVar('reusedToken', initialToken);
+
+        const rotated = await send({
+          method: 'POST',
+          url: bru.interpolate('{{identityBaseUrl}}/api/v1/auth/refresh'),
+          headers: {
+            'Accept': 'application/json',
+            'Origin': 'http://localhost:3000',
+            'X-QFlow-CSRF': '1',
+            'Cookie': `refresh_token=${initialToken}`
+          }
+        });
+        bru.setVar('rotateStatus', rotated.status);
+        bru.setVar('rotatedToken', extractToken(rotated));
+
+        await bru.cookies.jar().clear();
+    - type: tests
+      code: |-
+        const body = res.getBody();
+        const reusedToken = bru.getVar('reusedToken');
+        const rotatedToken = bru.getVar('rotatedToken');
+        test('seed registration, login and initial rotation succeeded', () => {
+          expect(bru.getVar('seedStatus')).to.equal(201);
+          expect(bru.getVar('loginStatus')).to.equal(200);
+          expect(bru.getVar('rotateStatus')).to.equal(200);
+          expect(reusedToken).to.match(/^[A-Za-z0-9_-]{43}$/);
+          expect(rotatedToken).to.match(/^[A-Za-z0-9_-]{43}$/);
+          expect(rotatedToken).to.not.equal(reusedToken);
+        });
+        test('401 Unauthorized', () => expect(res.getStatus()).to.equal(401));
+        test('refresh-token-invalid problem', () => {
+          expect(body.type).to.equal('https://qflow.local/problems/refresh-token-invalid');
+          expect(body.title).to.equal('Unauthorized');
+          expect(body.detail).to.equal('Refresh token is invalid or expired.');
+          expect(body.instance).to.equal('/api/v1/auth/refresh');
+        });
+        test('Error response is not cacheable, omits WWW-Authenticate and leaks no tokens', () => {
+          expect(res.getHeader('cache-control')).to.equal('no-store');
+          expect(res.getHeader('www-authenticate')).to.be.oneOf([undefined, null]);
+          expect(JSON.stringify(body)).to.not.include(reusedToken);
+          expect(JSON.stringify(body)).to.not.include(rotatedToken);
+        });
+        test('Clears refresh cookie with required attributes', () => {
+          const cookies = [].concat(res.getHeader('set-cookie'));
+          expect(cookies).to.have.lengthOf(1);
+          const cookie = cookies[0];
+          expect(cookie).to.match(/^refresh_token=;/);
+          const [, ...attributes] = cookie.split(';').map((part) => part.trim());
+          expect(attributes).to.include.members([
+            'Path=/api/v1/auth', 'Max-Age=0', 'Secure', 'HttpOnly', 'SameSite=Strict'
+          ]);
+          expect(attributes.some((attribute) => /^Domain=/i.test(attribute))).to.equal(false);
+        });
+
+settings:
+  encodeUrl: true

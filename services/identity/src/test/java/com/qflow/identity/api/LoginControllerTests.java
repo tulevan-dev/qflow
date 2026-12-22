@@ -20,6 +20,7 @@ import com.qflow.identity.api.error.IdentityExceptionHandler;
 import com.qflow.identity.application.Authenticate;
 import com.qflow.identity.application.AuthenticatedSession;
 import com.qflow.identity.application.IssuedAccessToken;
+import com.qflow.identity.application.RefreshSession;
 import com.qflow.identity.application.RegisterUser;
 import com.qflow.identity.domain.InvalidCredentialsException;
 import com.qflow.identity.infrastructure.observability.IdentityCorrelationFilter;
@@ -62,6 +63,7 @@ class LoginControllerTests {
     @Autowired private MockMvc mockMvc;
     @MockitoBean private RegisterUser registerUser;
     @MockitoBean private Authenticate authenticate;
+    @MockitoBean private RefreshSession refreshSession;
 
     @Test
     void returnsSessionBodyCookieAndNoStore() throws Exception {

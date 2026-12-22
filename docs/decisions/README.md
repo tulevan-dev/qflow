@@ -5,6 +5,7 @@
 - [ADR-003 — PostgreSQL là source of truth của inventory](ADR-003-postgres-inventory-source-of-truth.md)
 - [ADR-004 — Orchestrated saga cho checkout, choreography cho side effects](ADR-004-checkout-saga.md)
 - [ADR-005 — Transactional Outbox + idempotent Inbox, không dual-write](ADR-005-transactional-outbox.md)
+- [ADR-023 — Cấu trúc service Java và tách domain model khỏi persistence entity](ADR-023-java-service-structure.md)
 
 ## Phase 1 — Identity và Gateway
 
