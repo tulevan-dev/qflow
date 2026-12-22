@@ -1,4 +1,4 @@
-package com.qflow.identity.api.dto;
+package com.qflow.identity.api.jwks;
 
 import com.nimbusds.jose.util.Base64URL;
 import com.qflow.identity.application.result.PublicRsaKey;

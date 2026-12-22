@@ -1,5 +1,6 @@
-package com.qflow.identity.api.dto;
+package com.qflow.identity.api.auth;
 
+import com.qflow.identity.api.validation.StrictStringDeserializer;
 import com.qflow.identity.api.validation.ValidEmail;
 import com.qflow.identity.api.validation.ValidPassword;
 import jakarta.validation.constraints.NotBlank;

@@ -1,4 +1,4 @@
-package com.qflow.identity.api;
+package com.qflow.identity.api.auth;
 
 import java.time.Duration;
 import org.springframework.http.ResponseCookie;

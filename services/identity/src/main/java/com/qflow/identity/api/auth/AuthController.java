@@ -1,11 +1,7 @@
-package com.qflow.identity.api;
+package com.qflow.identity.api.auth;
 
 import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
 
-import com.qflow.identity.api.dto.LoginRequest;
-import com.qflow.identity.api.dto.LoginResponse;
-import com.qflow.identity.api.dto.RegisterRequest;
-import com.qflow.identity.api.dto.RegisterResponse;
 import com.qflow.identity.application.result.AuthenticatedSession;
 import com.qflow.identity.application.usecase.auth.LoginUseCase;
 import com.qflow.identity.application.usecase.auth.RefreshTokenUseCase;
@@ -55,13 +51,13 @@ public class AuthController {
             path = "/login",
             consumes = APPLICATION_JSON_VALUE,
             produces = APPLICATION_JSON_VALUE)
-    public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
+    public ResponseEntity<SessionResponse> login(@Valid @RequestBody LoginRequest request) {
         AuthenticatedSession session = authenticate.login(request.email(), request.password());
         return sessionResponse(session);
     }
 
     @PostMapping(path = "/refresh", produces = APPLICATION_JSON_VALUE)
-    public ResponseEntity<LoginResponse> refresh(
+    public ResponseEntity<SessionResponse> refresh(
             @CookieValue(name = "refresh_token", required = false) @Nullable Cookie cookie) {
         // Spring URL-decodes String cookie values and returns 500 for malformed ones.
         String refreshToken = cookie == null ? null : cookie.getValue();
@@ -69,12 +65,12 @@ public class AuthController {
         return sessionResponse(session);
     }
 
-    private static ResponseEntity<LoginResponse> sessionResponse(AuthenticatedSession session) {
+    private static ResponseEntity<SessionResponse> sessionResponse(AuthenticatedSession session) {
         ResponseCookie cookie =
                 RefreshTokenCookie.issue(session.refreshToken(), session.refreshTokenTtl());
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .header(HttpHeaders.SET_COOKIE, cookie.toString())
-                .body(LoginResponse.from(session.accessToken()));
+                .body(SessionResponse.from(session.accessToken()));
     }
 }

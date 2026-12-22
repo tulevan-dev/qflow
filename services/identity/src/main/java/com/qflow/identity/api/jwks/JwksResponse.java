@@ -1,4 +1,4 @@
-package com.qflow.identity.api.dto;
+package com.qflow.identity.api.jwks;
 
 import com.qflow.identity.application.result.PublicRsaKey;
 import java.util.List;

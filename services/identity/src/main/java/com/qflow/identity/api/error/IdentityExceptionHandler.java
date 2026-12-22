@@ -1,6 +1,6 @@
 package com.qflow.identity.api.error;
 
-import com.qflow.identity.api.RefreshTokenCookie;
+import com.qflow.identity.api.auth.RefreshTokenCookie;
 import com.qflow.identity.domain.exception.EmailAlreadyRegisteredException;
 import com.qflow.identity.domain.exception.InvalidCredentialsException;
 import com.qflow.identity.domain.exception.InvalidRefreshTokenException;

@@ -1,4 +1,4 @@
-package com.qflow.identity.api;
+package com.qflow.identity.api.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.aMapWithSize;
@@ -13,8 +13,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.qflow.identity.api.dto.LoginRequest;
-import com.qflow.identity.api.dto.LoginResponse;
 import com.qflow.identity.api.error.IdentityErrorController;
 import com.qflow.identity.api.error.IdentityExceptionHandler;
 import com.qflow.identity.application.result.AuthenticatedSession;
@@ -194,7 +192,7 @@ class LoginControllerTests {
     @Test
     void requestAndResponseToStringRedactCredentialsAndAccessToken() {
         assertThat(new LoginRequest(EMAIL, PASSWORD).toString()).doesNotContain(EMAIL, PASSWORD);
-        assertThat(new LoginResponse(ACCESS_TOKEN, "Bearer", 600).toString())
+        assertThat(new SessionResponse(ACCESS_TOKEN, "Bearer", 600).toString())
                 .doesNotContain(ACCESS_TOKEN);
     }
 

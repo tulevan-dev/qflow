@@ -1,4 +1,4 @@
-package com.qflow.identity.api.dto;
+package com.qflow.identity.api.auth;
 
 import com.qflow.identity.domain.user.Role;
 import com.qflow.identity.domain.user.User;

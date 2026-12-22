@@ -1,4 +1,4 @@
-package com.qflow.identity.api;
+package com.qflow.identity.api.jwks;
 
 import static org.hamcrest.Matchers.is;
 import static org.mockito.Mockito.when;

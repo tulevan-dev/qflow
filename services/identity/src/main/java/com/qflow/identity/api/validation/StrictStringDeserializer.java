@@ -1,4 +1,4 @@
-package com.qflow.identity.api.dto;
+package com.qflow.identity.api.validation;
 
 import tools.jackson.core.JsonParser;
 import tools.jackson.core.JsonToken;
@@ -6,9 +6,9 @@ import tools.jackson.databind.DeserializationContext;
 import tools.jackson.databind.deser.std.StdScalarDeserializer;
 
 /** Keeps JSON coercion from converting other scalar values into credentials. */
-final class StrictStringDeserializer extends StdScalarDeserializer<String> {
+public final class StrictStringDeserializer extends StdScalarDeserializer<String> {
 
-    StrictStringDeserializer() {
+    public StrictStringDeserializer() {
         super(String.class);
     }
 
