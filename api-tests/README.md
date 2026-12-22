@@ -13,9 +13,10 @@ Collection Bruno (định dạng OpenCollection YAML, Bruno CLI 4.4+) kiểm th�
 | `identity/errors` | 404 và xử lý `X-Correlation-Id` trên đường dẫn không tồn tại. |
 | `identity/jwks` | `GET /.well-known/jwks.json` và hợp đồng khóa công khai RSA. |
 | `identity/login` | `POST /api/v1/auth/login`: access token, refresh cookie, sai mật khẩu, email lạ, khóa tạm và validation. |
+| `identity/refresh` | `POST /api/v1/auth/refresh`: xoay refresh token, phát hiện reuse, thu hồi cả family và xóa cookie khi 401. |
 | `identity/planned` | Tag `planned`: `/api/v1/users/me` có trong OpenAPI nhưng chưa được triển khai. Mặc định loại khỏi lần chạy. |
 
-Request cần tài khoản tự tạo email duy nhất (`qa.<timestamp>.<random>@example.com`), nên có thể chạy lặp lại và chạy riêng từng file. Test 409 và các test login cần tài khoản tự đăng ký email trước bằng `bru.sendRequest`.
+Request cần tài khoản tự tạo email duy nhất (`qa.<timestamp>.<random>@example.com`), nên có thể chạy lặp lại và chạy riêng từng file (riêng `identity/refresh/23-rotated-token-after-reuse.yml` phụ thuộc `21-reused-token.yml` chạy trước trong cùng thư mục để lấy `rotatedToken`). Test 409 và các test login/refresh cần tài khoản tự đăng ký email trước bằng `bru.sendRequest`. Các request refresh xóa cookie jar của Bruno trong `before-request` và gửi cookie thủ công qua header `Cookie` để kiểm soát chính xác giá trị cookie gửi lên (tránh cookie `Secure` từ request trước trong jar ghi đè hoặc bị bỏ qua qua `http://`).
 
 ## Chạy local
 
@@ -57,5 +58,5 @@ Thêm `--reporter-junit results.xml` hoặc `--reporter-html results.html` khi c
 
 ## Lưu ý
 
-- Mỗi lần chạy tạo khoảng 15 tài khoản test trong `identity_db`, phần lớn có domain `example.com`.
+- Mỗi lần chạy tạo khoảng 17 tài khoản test trong `identity_db`, phần lớn có domain `example.com`.
 - Test 406 ghi nhận hành vi thực tế; mã này chưa được khai báo trong OpenAPI.
