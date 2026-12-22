@@ -20,7 +20,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-class RsaKeyRingTests {
+class RsaKeyRingTest {
 
     private static final KeyPair ACTIVE_KEY = TestRsaKeys.generate2048();
     private static final KeyPair PREVIOUS_KEY = TestRsaKeys.generate2048();

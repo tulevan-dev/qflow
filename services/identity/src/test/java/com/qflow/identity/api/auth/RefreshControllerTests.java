@@ -59,8 +59,8 @@ class RefreshControllerTests {
 
     @Autowired private MockMvc mockMvc;
     @MockitoBean private RegisterUserUseCase registerUser;
-    @MockitoBean private LoginUseCase authenticate;
-    @MockitoBean private RefreshTokenUseCase refreshSession;
+    @MockitoBean private LoginUseCase login;
+    @MockitoBean private RefreshTokenUseCase refreshToken;
 
     @Test
     void returnsSessionAndRotatedCookie() throws Exception {
@@ -95,8 +95,8 @@ class RefreshControllerTests {
                         "SameSite=Strict")
                 .doesNotContain("Domain=");
 
-        verify(refreshSession).refresh(OLD_REFRESH_TOKEN);
-        verifyNoInteractions(registerUser, authenticate);
+        verify(refreshToken).refresh(OLD_REFRESH_TOKEN);
+        verifyNoInteractions(registerUser, login);
     }
 
     @Test
@@ -119,17 +119,16 @@ class RefreshControllerTests {
 
     @Test
     void missingCookieReachesUseCaseAsNull() throws Exception {
-        when(refreshSession.refresh(null)).thenThrow(new InvalidRefreshTokenException());
+        when(refreshToken.refresh(null)).thenThrow(new InvalidRefreshTokenException());
 
         mockMvc.perform(refreshRequest()).andExpect(status().isUnauthorized());
 
-        verify(refreshSession).refresh(null);
+        verify(refreshToken).refresh(null);
     }
 
     @Test
     void invalidRefreshTokenReturns401AndClearsCookie() throws Exception {
-        when(refreshSession.refresh(OLD_REFRESH_TOKEN))
-                .thenThrow(new InvalidRefreshTokenException());
+        when(refreshToken.refresh(OLD_REFRESH_TOKEN)).thenThrow(new InvalidRefreshTokenException());
 
         var response =
                 mockMvc.perform(
@@ -165,7 +164,7 @@ class RefreshControllerTests {
     @ParameterizedTest
     @ValueSource(strings = {"%zz", "%", "abc%4", "%41bc"})
     void percentSequencesReachUseCaseUndecoded(String cookieValue) throws Exception {
-        when(refreshSession.refresh(cookieValue)).thenThrow(new InvalidRefreshTokenException());
+        when(refreshToken.refresh(cookieValue)).thenThrow(new InvalidRefreshTokenException());
 
         var response =
                 mockMvc.perform(refreshRequest().cookie(new Cookie("refresh_token", cookieValue)))
@@ -182,7 +181,7 @@ class RefreshControllerTests {
                 .asString()
                 .startsWith("refresh_token=;")
                 .contains("Max-Age=0");
-        verify(refreshSession).refresh(cookieValue);
+        verify(refreshToken).refresh(cookieValue);
     }
 
     @Test
@@ -199,14 +198,14 @@ class RefreshControllerTests {
         mockMvc.perform(refreshRequest().cookie(new Cookie("refresh_token", OLD_REFRESH_TOKEN)))
                 .andExpect(status().isOk());
 
-        verify(refreshSession, times(2)).refresh(OLD_REFRESH_TOKEN);
+        verify(refreshToken, times(2)).refresh(OLD_REFRESH_TOKEN);
     }
 
     private void stubSuccess(String cookieValue, Duration ttl) {
         var accessToken =
                 new IssuedAccessToken(
                         ACCESS_TOKEN, "key-id", UUID.randomUUID(), NOW, NOW.plusSeconds(600), 600);
-        when(refreshSession.refresh(cookieValue))
+        when(refreshToken.refresh(cookieValue))
                 .thenReturn(new AuthenticatedSession(accessToken, NEW_REFRESH_TOKEN, ttl));
     }
 

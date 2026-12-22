@@ -60,8 +60,8 @@ class LoginControllerTests {
 
     @Autowired private MockMvc mockMvc;
     @MockitoBean private RegisterUserUseCase registerUser;
-    @MockitoBean private LoginUseCase authenticate;
-    @MockitoBean private RefreshTokenUseCase refreshSession;
+    @MockitoBean private LoginUseCase login;
+    @MockitoBean private RefreshTokenUseCase refreshToken;
 
     @Test
     void returnsSessionBodyCookieAndNoStore() throws Exception {
@@ -79,7 +79,7 @@ class LoginControllerTests {
                 .andExpect(jsonPath("$.expiresIn").value(600))
                 .andExpect(content().string(not(containsString(REFRESH_TOKEN))));
 
-        verify(authenticate).login(EMAIL, PASSWORD);
+        verify(login).login(EMAIL, PASSWORD);
         verifyNoInteractions(registerUser);
     }
 
@@ -123,12 +123,12 @@ class LoginControllerTests {
                                         HttpHeaders.SET_COOKIE,
                                         not(containsString("old-refresh-token"))));
 
-        verify(authenticate).login(EMAIL, PASSWORD);
+        verify(login).login(EMAIL, PASSWORD);
     }
 
     @Test
     void invalidCredentialsReturnGeneric401() throws Exception {
-        when(authenticate.login(EMAIL, PASSWORD)).thenThrow(new InvalidCredentialsException());
+        when(login.login(EMAIL, PASSWORD)).thenThrow(new InvalidCredentialsException());
 
         login(credentials(EMAIL, PASSWORD))
                 .andExpect(status().isUnauthorized())
@@ -162,7 +162,7 @@ class LoginControllerTests {
                 .andExpect(content().string(not(containsString("12345678901234"))))
                 .andExpect(content().string(not(containsString("not-an-email"))));
 
-        verifyNoInteractions(authenticate);
+        verifyNoInteractions(login);
     }
 
     @Test
@@ -172,7 +172,7 @@ class LoginControllerTests {
 
         login(credentials(EMAIL, password)).andExpect(status().isOk());
 
-        verify(authenticate).login(EMAIL, password);
+        verify(login).login(EMAIL, password);
     }
 
     @Test
@@ -186,7 +186,7 @@ class LoginControllerTests {
                         jsonPath("$.type")
                                 .value("https://qflow.local/problems/unsupported-media-type"));
 
-        verifyNoInteractions(authenticate);
+        verifyNoInteractions(login);
     }
 
     @Test
@@ -200,7 +200,7 @@ class LoginControllerTests {
         var accessToken =
                 new IssuedAccessToken(
                         ACCESS_TOKEN, "key-id", UUID.randomUUID(), NOW, NOW.plusSeconds(600), 600);
-        when(authenticate.login(EMAIL, password))
+        when(login.login(EMAIL, password))
                 .thenReturn(new AuthenticatedSession(accessToken, REFRESH_TOKEN, ttl));
     }
 

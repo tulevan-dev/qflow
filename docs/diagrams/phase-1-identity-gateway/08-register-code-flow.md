@@ -15,7 +15,7 @@ sequenceDiagram
   participant F as IdentityCorrelationFilter
   participant M as Spring MVC
   participant A as AuthController
-  participant R as RegisterUser
+  participant R as RegisterUserUseCase
   participant H as BcryptPasswordHasher
   participant J as JpaUserRepository
   participant DB as identity_db
@@ -73,16 +73,16 @@ flowchart TB
 | Bước trên hình | Vị trí | Cần xem |
 | --- | --- | --- |
 | 2 | [IdentityCorrelationFilter:25](../../../services/identity/src/main/java/com/qflow/identity/infrastructure/observability/IdentityCorrelationFilter.java#L25) | `id` lấy từ header hay sinh mới |
-| 3 | [RegisterRequest:32](../../../services/identity/src/main/java/com/qflow/identity/api/dto/RegisterRequest.java#L32) | Số, boolean, object bị từ chối thay vì ép thành chuỗi |
-| 4 | [EmailConstraintValidator:12](../../../services/identity/src/main/java/com/qflow/identity/api/validation/EmailConstraintValidator.java#L12), [PasswordPolicy:30](../../../services/identity/src/main/java/com/qflow/identity/domain/PasswordPolicy.java#L30) | Email ASCII hợp lệ; mật khẩu từ 15 code point đến 72 byte UTF-8 |
-| 5, 6 | [AuthController:32](../../../services/identity/src/main/java/com/qflow/identity/api/AuthController.java#L32) | Controller chỉ chuyển hai field |
-| 7 | [Email:16](../../../services/identity/src/main/java/com/qflow/identity/domain/Email.java#L16) | `value` trước và sau chuẩn hóa |
+| 3 | [StrictStringDeserializer:17](../../../services/identity/src/main/java/com/qflow/identity/api/validation/StrictStringDeserializer.java#L17) | Số, boolean, object bị từ chối thay vì ép thành chuỗi |
+| 4 | [EmailConstraintValidator:12](../../../services/identity/src/main/java/com/qflow/identity/api/validation/EmailConstraintValidator.java#L12), [PasswordPolicy:30](../../../services/identity/src/main/java/com/qflow/identity/domain/user/PasswordPolicy.java#L30) | Email ASCII hợp lệ; mật khẩu từ 15 code point đến 72 byte UTF-8 |
+| 5, 6 | [AuthController:46](../../../services/identity/src/main/java/com/qflow/identity/api/auth/AuthController.java#L46) | Controller chỉ chuyển hai field |
+| 7 | [Email:16](../../../services/identity/src/main/java/com/qflow/identity/domain/user/Email.java#L16) | `value` trước và sau chuẩn hóa |
 | 8, 9 | [BcryptPasswordHasher:18](../../../services/identity/src/main/java/com/qflow/identity/infrastructure/security/BcryptPasswordHasher.java#L18) | Kiểm policy lần hai, hash có tiền tố `$2a$12$` |
-| 10 | [User:60](../../../services/identity/src/main/java/com/qflow/identity/domain/User.java#L60) | Role, status và hai timestamp do server gán |
-| 11, 12 | [JpaUserRepository:27](../../../services/identity/src/main/java/com/qflow/identity/infrastructure/persistence/JpaUserRepository.java#L27) | `persist` chưa chạy SQL, `flush` ở dòng 28 mới chạy |
-| 17, 18 | [JpaUserRepository:30](../../../services/identity/src/main/java/com/qflow/identity/infrastructure/persistence/JpaUserRepository.java#L30) | `constraintName` trong exception |
-| 19 | [IdentityExceptionHandler:40](../../../services/identity/src/main/java/com/qflow/identity/api/error/IdentityExceptionHandler.java#L40) | Exception của domain thành Problem Details 409 |
-| Lỗi 400, 415, 500 | [IdentityExceptionHandler:82](../../../services/identity/src/main/java/com/qflow/identity/api/error/IdentityExceptionHandler.java#L82) | `ex` và `status`; `body` của Spring bị thay bằng body theo chuẩn QFlow |
+| 10 | [User:63](../../../services/identity/src/main/java/com/qflow/identity/domain/user/User.java#L63) | Role, status và hai timestamp do server gán |
+| 11, 12 | [JpaUserRepository:31](../../../services/identity/src/main/java/com/qflow/identity/infrastructure/persistence/JpaUserRepository.java#L31) | `persist` chưa chạy SQL, `flush` ở dòng 32 mới chạy |
+| 17, 18 | [JpaUserRepository:34](../../../services/identity/src/main/java/com/qflow/identity/infrastructure/persistence/JpaUserRepository.java#L34) | `constraintName` trong exception |
+| 19 | [IdentityExceptionHandler:44](../../../services/identity/src/main/java/com/qflow/identity/api/error/IdentityExceptionHandler.java#L44) | Exception của domain thành Problem Details 409 |
+| Lỗi 400, 415, 500 | [IdentityExceptionHandler:117](../../../services/identity/src/main/java/com/qflow/identity/api/error/IdentityExceptionHandler.java#L117) | `ex` và `status`; `body` của Spring bị thay bằng body theo chuẩn QFlow |
 
 Schema và index nằm ở [V1__identity_baseline.sql](../../../services/identity/src/main/resources/db/migration/V1__identity_baseline.sql).
 
@@ -110,14 +110,14 @@ Các request nên thử lần lượt:
 
 | Thay đổi so với request trên | Kết quả | Breakpoint đáng dừng |
 | --- | --- | --- |
-| Giữ nguyên | 201, email chữ thường, chỉ có `ATTENDEE` | `RegisterUser:27` |
-| Gửi lại với email viết hoa hết | 409 | `JpaUserRepository:30` |
+| Giữ nguyên | 201, email chữ thường, chỉ có `ATTENDEE` | `RegisterUserUseCase:27` |
+| Gửi lại với email viết hoa hết | 409 | `JpaUserRepository:34` |
 | `password` là `"short"` | 400 có `errors` | `PasswordPolicy:30` |
-| `password` là số `123456789012345` | 400 không có `errors` | `RegisterRequest:32` |
-| `Content-Type: text/plain` | 415 | `IdentityExceptionHandler:82` |
+| `password` là số `123456789012345` | 400 không có `errors` | `StrictStringDeserializer:17` |
+| `Content-Type: text/plain` | 415 | `IdentityExceptionHandler:117` |
 
 Lưu ý khi debug:
 
 - Dùng email có tên miền thật như `example.com`. Validator từ chối `.local` và `.test`.
-- Để xem hai request tranh nhau, đặt breakpoint ở `JpaUserRepository:29` và `35` theo kiểu *Suspend: Thread*. Request dừng sau `flush` vẫn giữ transaction, nên request trùng email sẽ chờ ở `flush` cho đến khi transaction đầu kết thúc.
+- Để xem hai request tranh nhau, đặt breakpoint ở `JpaUserRepository:33` và `39` theo kiểu *Suspend: Thread*. Request dừng sau `flush` vẫn giữ transaction, nên request trùng email sẽ chờ ở `flush` cho đến khi transaction đầu kết thúc.
 - Không dùng mật khẩu thật khi bật log DEBUG cho `org.springframework.web`. Spring in cả giá trị mật khẩu bị từ chối.

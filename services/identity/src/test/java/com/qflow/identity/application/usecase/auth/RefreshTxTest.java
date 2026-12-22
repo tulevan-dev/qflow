@@ -53,7 +53,7 @@ class RefreshTxTest {
     private final RefreshTokenRepository tokens = mock(RefreshTokenRepository.class);
     private final UserRepository users = mock(UserRepository.class);
     private final RefreshTokenGenerator generator = mock(RefreshTokenGenerator.class);
-    private final RefreshTx transactions =
+    private final RefreshTx refreshTx =
             new RefreshTx(tokens, users, generator, PROPERTIES, Clock.fixed(NOW, ZoneOffset.UTC));
 
     @Test
@@ -110,7 +110,7 @@ class RefreshTxTest {
         when(tokens.revokeIfActive(TOKEN_ID, NOW)).thenReturn(true);
         when(generator.generate()).thenReturn(new GeneratedRefreshToken(NEW_TOKEN, NEW_HASH));
 
-        CommittedSession session = transactions.rotate(HASH).orElseThrow();
+        CommittedSession session = refreshTx.rotate(HASH).orElseThrow();
 
         var nextCaptor = ArgumentCaptor.forClass(RefreshToken.class);
         verify(tokens).add(nextCaptor.capture());
@@ -131,7 +131,7 @@ class RefreshTxTest {
                 .thenReturn(Optional.of(user(UserStatus.ACTIVE, 0, null)));
         when(tokens.findByHash(HASH)).thenReturn(Optional.of(rotated));
 
-        assertThat(transactions.rotate(HASH)).isEmpty();
+        assertThat(refreshTx.rotate(HASH)).isEmpty();
 
         verify(tokens).revokeActiveInFamily(FAMILY_ID, NOW);
         verify(tokens, never()).revokeIfActive(any(), any());
@@ -149,7 +149,7 @@ class RefreshTxTest {
         when(tokens.findByHash(HASH)).thenReturn(Optional.of(active));
         when(tokens.revokeIfActive(TOKEN_ID, NOW)).thenReturn(false);
 
-        assertThat(transactions.rotate(HASH)).isEmpty();
+        assertThat(refreshTx.rotate(HASH)).isEmpty();
 
         verify(tokens).revokeActiveInFamily(FAMILY_ID, NOW);
         verify(tokens, never()).add(any());
@@ -168,7 +168,7 @@ class RefreshTxTest {
         when(users.findByIdForUpdate(USER_ID)).thenReturn(lockedUser);
         when(tokens.findByHash(HASH)).thenReturn(foundToken);
 
-        assertThat(transactions.rotate(HASH)).isEmpty();
+        assertThat(refreshTx.rotate(HASH)).isEmpty();
 
         if (ownerId.isEmpty()) {
             verify(users, never()).findByIdForUpdate(any());
@@ -189,7 +189,7 @@ class RefreshTxTest {
         when(users.findByIdForUpdate(USER_ID)).thenReturn(Optional.of(user(status, 0, null)));
         when(tokens.findByHash(HASH)).thenReturn(Optional.of(active));
 
-        assertThat(transactions.rotate(HASH)).isEmpty();
+        assertThat(refreshTx.rotate(HASH)).isEmpty();
 
         verify(tokens, never()).revokeIfActive(any(), any());
         verify(tokens, never()).revokeActiveInFamily(any(), any());
@@ -211,7 +211,7 @@ class RefreshTxTest {
         when(users.findByIdForUpdate(USER_ID)).thenReturn(Optional.of(user(status, 0, null)));
         when(tokens.findByHash(HASH)).thenReturn(Optional.of(rotated));
 
-        assertThat(transactions.rotate(HASH)).isEmpty();
+        assertThat(refreshTx.rotate(HASH)).isEmpty();
 
         verify(tokens).revokeActiveInFamily(FAMILY_ID, NOW);
         verifyNoInteractions(generator);
@@ -227,7 +227,7 @@ class RefreshTxTest {
         when(tokens.revokeIfActive(TOKEN_ID, NOW)).thenReturn(true);
         when(generator.generate()).thenReturn(new GeneratedRefreshToken(NEW_TOKEN, NEW_HASH));
 
-        assertThat(transactions.rotate(HASH)).isPresent();
+        assertThat(refreshTx.rotate(HASH)).isPresent();
         verify(users, never()).updateLoginState(any());
     }
 

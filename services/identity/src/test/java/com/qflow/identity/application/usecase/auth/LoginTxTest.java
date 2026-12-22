@@ -48,7 +48,7 @@ class LoginTxTest {
     private final UserRepository users = mock(UserRepository.class);
     private final RefreshTokenRepository refreshTokens = mock(RefreshTokenRepository.class);
     private final RefreshTokenGenerator generator = mock(RefreshTokenGenerator.class);
-    private final LoginTx transactions =
+    private final LoginTx loginTx =
             new LoginTx(
                     users, refreshTokens, generator, PROPERTIES, Clock.fixed(NOW, ZoneOffset.UTC));
 
@@ -79,7 +79,7 @@ class LoginTxTest {
                 .thenReturn(Optional.of(user(UserStatus.ACTIVE, 3, null)));
         when(generator.generate()).thenReturn(new GeneratedRefreshToken(TOKEN, HASH));
 
-        CommittedSession session = transactions.startSession(USER_ID).orElseThrow();
+        CommittedSession session = loginTx.startSession(USER_ID).orElseThrow();
 
         var updated = ArgumentCaptor.forClass(User.class);
         var persisted = ArgumentCaptor.forClass(RefreshToken.class);
@@ -106,7 +106,7 @@ class LoginTxTest {
     void doesNotStartSessionWhenAccountBecameUnavailable(Optional<User> account) {
         when(users.findByIdForUpdate(USER_ID)).thenReturn(account);
 
-        assertThat(transactions.startSession(USER_ID)).isEmpty();
+        assertThat(loginTx.startSession(USER_ID)).isEmpty();
 
         verify(users, never()).updateLoginState(any());
         verifyNoInteractions(refreshTokens, generator);
@@ -117,7 +117,7 @@ class LoginTxTest {
     void doesNotRecordFailureWhenAccountBecameUnavailable(Optional<User> account) {
         when(users.findByIdForUpdate(USER_ID)).thenReturn(account);
 
-        transactions.recordFailedLogin(USER_ID);
+        loginTx.recordFailedLogin(USER_ID);
 
         verify(users, never()).updateLoginState(any());
         verifyNoInteractions(refreshTokens, generator);

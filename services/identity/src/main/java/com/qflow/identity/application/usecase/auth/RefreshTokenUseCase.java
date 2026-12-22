@@ -18,15 +18,13 @@ public class RefreshTokenUseCase {
     private static final Pattern TOKEN_PATTERN = Pattern.compile("[A-Za-z0-9_-]{43}");
 
     private final RefreshTokenGenerator generator;
-    private final RefreshTx transactions;
+    private final RefreshTx refreshTx;
     private final AccessTokenIssuer accessTokens;
 
     public RefreshTokenUseCase(
-            RefreshTokenGenerator generator,
-            RefreshTx transactions,
-            AccessTokenIssuer accessTokens) {
+            RefreshTokenGenerator generator, RefreshTx refreshTx, AccessTokenIssuer accessTokens) {
         this.generator = generator;
-        this.transactions = transactions;
+        this.refreshTx = refreshTx;
         this.accessTokens = accessTokens;
     }
 
@@ -37,7 +35,7 @@ public class RefreshTokenUseCase {
 
         String tokenHash = generator.hash(cookieValue);
         CommittedSession session =
-                transactions.rotate(tokenHash).orElseThrow(InvalidRefreshTokenException::new);
+                refreshTx.rotate(tokenHash).orElseThrow(InvalidRefreshTokenException::new);
         User current = session.user();
         IssuedAccessToken accessToken = accessTokens.issue(current.getId(), current.getRoles());
         log.info("Refresh token rotated userId={}", current.getId());

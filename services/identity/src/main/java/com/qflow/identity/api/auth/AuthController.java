@@ -26,16 +26,16 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
     private final RegisterUserUseCase registerUser;
-    private final LoginUseCase authenticate;
-    private final RefreshTokenUseCase refreshSession;
+    private final LoginUseCase login;
+    private final RefreshTokenUseCase refreshToken;
 
     public AuthController(
             RegisterUserUseCase registerUser,
-            LoginUseCase authenticate,
-            RefreshTokenUseCase refreshSession) {
+            LoginUseCase login,
+            RefreshTokenUseCase refreshToken) {
         this.registerUser = registerUser;
-        this.authenticate = authenticate;
-        this.refreshSession = refreshSession;
+        this.login = login;
+        this.refreshToken = refreshToken;
     }
 
     @PostMapping(
@@ -52,7 +52,7 @@ public class AuthController {
             consumes = APPLICATION_JSON_VALUE,
             produces = APPLICATION_JSON_VALUE)
     public ResponseEntity<SessionResponse> login(@Valid @RequestBody LoginRequest request) {
-        AuthenticatedSession session = authenticate.login(request.email(), request.password());
+        AuthenticatedSession session = login.login(request.email(), request.password());
         return sessionResponse(session);
     }
 
@@ -60,8 +60,8 @@ public class AuthController {
     public ResponseEntity<SessionResponse> refresh(
             @CookieValue(name = "refresh_token", required = false) @Nullable Cookie cookie) {
         // Spring URL-decodes String cookie values and returns 500 for malformed ones.
-        String refreshToken = cookie == null ? null : cookie.getValue();
-        AuthenticatedSession session = refreshSession.refresh(refreshToken);
+        String cookieValue = cookie == null ? null : cookie.getValue();
+        AuthenticatedSession session = refreshToken.refresh(cookieValue);
         return sessionResponse(session);
     }
 

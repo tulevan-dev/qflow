@@ -20,18 +20,18 @@ public class LoginUseCase {
 
     private final UserRepository users;
     private final PasswordHasher hasher;
-    private final LoginTx transactions;
+    private final LoginTx loginTx;
     private final AccessTokenIssuer accessTokens;
     private final String dummyHash;
 
     public LoginUseCase(
             UserRepository users,
             PasswordHasher hasher,
-            LoginTx transactions,
+            LoginTx loginTx,
             AccessTokenIssuer accessTokens) {
         this.users = users;
         this.hasher = hasher;
-        this.transactions = transactions;
+        this.loginTx = loginTx;
         this.accessTokens = accessTokens;
         this.dummyHash = hasher.hash(UUID.randomUUID().toString());
     }
@@ -45,14 +45,12 @@ public class LoginUseCase {
         User user = account.orElseThrow(InvalidCredentialsException::new);
 
         if (!matches) {
-            transactions.recordFailedLogin(user.getId());
+            loginTx.recordFailedLogin(user.getId());
             throw new InvalidCredentialsException();
         }
 
         CommittedSession session =
-                transactions
-                        .startSession(user.getId())
-                        .orElseThrow(InvalidCredentialsException::new);
+                loginTx.startSession(user.getId()).orElseThrow(InvalidCredentialsException::new);
         User current = session.user();
         IssuedAccessToken accessToken = accessTokens.issue(current.getId(), current.getRoles());
         log.info("User logged in id={}", current.getId());

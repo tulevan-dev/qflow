@@ -6,6 +6,7 @@ import static com.tngtech.archunit.core.domain.JavaClass.Predicates.type;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
+import com.qflow.identity.application.port.JwksProvider;
 import com.qflow.identity.infrastructure.observability.RequestCorrelation;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
@@ -14,6 +15,7 @@ import jakarta.persistence.Entity;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.stereotype.Component;
 import org.springframework.stereotype.Repository;
 import org.springframework.stereotype.Service;
 import org.springframework.web.bind.annotation.RestController;
@@ -50,7 +52,8 @@ class ArchitectureTest {
                 .dependOnClassesThat()
                 .resideInAnyPackage(
                         "org.springframework..",
-                        "jakarta.persistence..",
+                        "jakarta..",
+                        "org.hibernate..",
                         "tools.jackson..",
                         "com.fasterxml..",
                         API,
@@ -114,6 +117,62 @@ class ArchitectureTest {
                 .should()
                 .dependOnClassesThat()
                 .haveSimpleNameEndingWith("Repository")
+                .check(CLASSES);
+    }
+
+    @Test
+    void apiMayOnlyUseReadOnlyPorts() {
+        noClasses()
+                .that()
+                .resideInAPackage(API)
+                .should()
+                .dependOnClassesThat(
+                        resideInAPackage(APPLICATION_PORT).and(not(type(JwksProvider.class))))
+                .check(CLASSES);
+    }
+
+    @Test
+    void classesResideInStandardPackages() {
+        classes()
+                .that()
+                .areTopLevelClasses()
+                .and()
+                .doNotHaveFullyQualifiedName(IdentityApplication.class.getName())
+                .should()
+                .resideInAnyPackage(
+                        ROOT + ".api.*..",
+                        ROOT + ".application.usecase.*..",
+                        APPLICATION_PORT,
+                        APPLICATION_RESULT,
+                        ROOT + ".domain.*..",
+                        INFRASTRUCTURE_PERSISTENCE,
+                        ROOT + ".infrastructure.security..",
+                        ROOT + ".infrastructure.observability..",
+                        ROOT + ".infrastructure.messaging..",
+                        CONFIG)
+                .check(CLASSES);
+    }
+
+    @Test
+    void useCasePackageExposesOnlyUseCases() {
+        classes()
+                .that()
+                .areTopLevelClasses()
+                .and()
+                .resideInAPackage(APPLICATION_USECASE)
+                .and()
+                .arePublic()
+                .should()
+                .beAnnotatedWith(Service.class)
+                .andShould()
+                .haveSimpleNameEndingWith("UseCase")
+                .check(CLASSES);
+
+        noClasses()
+                .that()
+                .resideInAPackage(APPLICATION)
+                .should()
+                .beAnnotatedWith(Component.class)
                 .check(CLASSES);
     }
 

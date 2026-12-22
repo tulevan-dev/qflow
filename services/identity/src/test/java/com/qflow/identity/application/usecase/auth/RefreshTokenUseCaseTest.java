@@ -37,19 +37,19 @@ class RefreshTokenUseCaseTest {
     private static final Instant NOW = Instant.parse("2026-12-17T12:00:00Z");
 
     private final RefreshTokenGenerator generator = mock(RefreshTokenGenerator.class);
-    private final RefreshTx transactions = mock(RefreshTx.class);
+    private final RefreshTx refreshTx = mock(RefreshTx.class);
     private final AccessTokenIssuer accessTokens = mock(AccessTokenIssuer.class);
-    private final RefreshTokenUseCase refreshSession =
-            new RefreshTokenUseCase(generator, transactions, accessTokens);
+    private final RefreshTokenUseCase refreshToken =
+            new RefreshTokenUseCase(generator, refreshTx, accessTokens);
 
     @ParameterizedTest
     @MethodSource("malformedCookies")
     void malformedCookieIsRejectedWithoutDatabase(String cookieValue) {
-        assertThatThrownBy(() -> refreshSession.refresh(cookieValue))
+        assertThatThrownBy(() -> refreshToken.refresh(cookieValue))
                 .isInstanceOf(InvalidRefreshTokenException.class)
                 .hasMessage("Refresh token is invalid or expired.");
 
-        verifyNoInteractions(transactions, accessTokens);
+        verifyNoInteractions(refreshTx, accessTokens);
         verify(generator, never()).hash(any());
     }
 
@@ -65,7 +65,7 @@ class RefreshTokenUseCaseTest {
                         NOW.plusSeconds(600),
                         600);
         when(generator.hash(COOKIE)).thenReturn(HASH);
-        when(transactions.rotate(HASH))
+        when(refreshTx.rotate(HASH))
                 .thenReturn(
                         Optional.of(
                                 new CommittedSession(
@@ -74,11 +74,11 @@ class RefreshTokenUseCaseTest {
                                         Duration.ofDays(7))));
         when(accessTokens.issue(USER_ID, currentRoles)).thenReturn(issued);
 
-        AuthenticatedSession session = refreshSession.refresh(COOKIE);
+        AuthenticatedSession session = refreshToken.refresh(COOKIE);
 
-        var order = inOrder(generator, transactions, accessTokens);
+        var order = inOrder(generator, refreshTx, accessTokens);
         order.verify(generator).hash(COOKIE);
-        order.verify(transactions).rotate(HASH);
+        order.verify(refreshTx).rotate(HASH);
         order.verify(accessTokens).issue(USER_ID, currentRoles);
         assertThat(session.accessToken()).isSameAs(issued);
         assertThat(session.refreshToken()).isEqualTo("rotated-refresh-token");
@@ -89,9 +89,9 @@ class RefreshTokenUseCaseTest {
     @Test
     void rejectedRotationThrowsAfterTransaction() {
         when(generator.hash(COOKIE)).thenReturn(HASH);
-        when(transactions.rotate(HASH)).thenReturn(Optional.empty());
+        when(refreshTx.rotate(HASH)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> refreshSession.refresh(COOKIE))
+        assertThatThrownBy(() -> refreshToken.refresh(COOKIE))
                 .isInstanceOf(InvalidRefreshTokenException.class)
                 .hasMessage("Refresh token is invalid or expired.");
 
@@ -101,9 +101,9 @@ class RefreshTokenUseCaseTest {
     @Test
     void exceptionDoesNotExposeCookie() {
         when(generator.hash(COOKIE)).thenReturn(HASH);
-        when(transactions.rotate(HASH)).thenReturn(Optional.empty());
+        when(refreshTx.rotate(HASH)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> refreshSession.refresh(COOKIE))
+        assertThatThrownBy(() -> refreshToken.refresh(COOKIE))
                 .isInstanceOf(InvalidRefreshTokenException.class)
                 .satisfies(ex -> {
                     assertThat(ex.getMessage()).doesNotContain(COOKIE);
@@ -111,7 +111,7 @@ class RefreshTokenUseCaseTest {
                 });
 
         String malformed = "malformed-secret-cookie-value";
-        assertThatThrownBy(() -> refreshSession.refresh(malformed))
+        assertThatThrownBy(() -> refreshToken.refresh(malformed))
                 .isInstanceOf(InvalidRefreshTokenException.class)
                 .satisfies(ex -> {
                     assertThat(ex.getMessage()).doesNotContain(malformed);

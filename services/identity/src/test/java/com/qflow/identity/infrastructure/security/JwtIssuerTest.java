@@ -39,7 +39,7 @@ import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 
 @ExtendWith(OutputCaptureExtension.class)
-class JwtIssuerTests {
+class JwtIssuerTest {
 
     private static final Clock CLOCK =
             Clock.fixed(Instant.parse("2026-12-10T10:00:00.789Z"), ZoneOffset.UTC);

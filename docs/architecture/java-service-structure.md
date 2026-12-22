@@ -62,7 +62,7 @@ infrastructure ──▶ application (port, result), domain
 config ──▶ nối bean và bind properties giữa các tầng (không chứa logic nghiệp vụ)
 ```
 
-- **`domain/` thuần Java**: Cấm import `org.springframework.*`, `jakarta.persistence.*`, `tools.jackson.*`, `com.fasterxml.*`, `api.*`, `application.*`, `infrastructure.*`, `config.*`.
+- **`domain/` thuần Java**: Cấm import `org.springframework.*`, `jakarta.*`, `org.hibernate.*`, `tools.jackson.*`, `com.fasterxml.*`, `api.*`, `application.*`, `infrastructure.*`, `config.*`.
 - **`application/` độc lập giao thức và hạ tầng**: Được dùng Spring core/transaction (`@Service`, `@Transactional`), `domain/*`, `config/*Properties`. Cấm import `api.*` (không biết HTTP status, header, cookie, `ResponseEntity`) và cấm import `infrastructure.*`.
 - **`api/` là biên mỏng**: Gọi nghiệp vụ qua `application/usecase/*` (hoặc `application/port/*` chỉ đọc không có logic nghiệp vụ như `JwksProvider`) và bắt `domain/exception/*` để chuyển thành Problem Details.
   - Được đọc domain model, value object, enum và policy để ánh xạ response hoặc validate đầu vào, ví dụ `RegisterResponse.from(User)`, `EmailConstraintValidator` dùng `Email`. Không gọi method chuyển trạng thái của aggregate và không trả thẳng domain model làm response body.

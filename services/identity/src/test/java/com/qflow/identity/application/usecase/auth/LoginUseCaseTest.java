@@ -42,14 +42,14 @@ class LoginUseCaseTest {
 
     private final UserRepository users = mock(UserRepository.class);
     private final PasswordHasher hasher = mock(PasswordHasher.class);
-    private final LoginTx transactions = mock(LoginTx.class);
+    private final LoginTx loginTx = mock(LoginTx.class);
     private final AccessTokenIssuer accessTokens = mock(AccessTokenIssuer.class);
-    private LoginUseCase authenticate;
+    private LoginUseCase login;
 
     @BeforeEach
     void setUp() {
         when(hasher.hash(anyString())).thenReturn(DUMMY);
-        authenticate = new LoginUseCase(users, hasher, transactions, accessTokens);
+        login = new LoginUseCase(users, hasher, loginTx, accessTokens);
     }
 
     @Test
@@ -57,13 +57,13 @@ class LoginUseCaseTest {
         when(users.findByEmail(EMAIL)).thenReturn(Optional.empty());
         when(hasher.matches(PASSWORD, DUMMY)).thenReturn(true);
 
-        assertThatThrownBy(() -> authenticate.login(RAW_EMAIL, PASSWORD))
+        assertThatThrownBy(() -> login.login(RAW_EMAIL, PASSWORD))
                 .isInstanceOf(InvalidCredentialsException.class)
                 .hasMessage("Email or password is incorrect.");
 
         verify(hasher).matches(PASSWORD, DUMMY);
         verify(hasher, times(1)).matches(any(), any());
-        verifyNoInteractions(transactions, accessTokens);
+        verifyNoInteractions(loginTx, accessTokens);
     }
 
     @Test
@@ -72,15 +72,15 @@ class LoginUseCaseTest {
                 .thenReturn(Optional.of(user(UserStatus.ACTIVE, Set.of(Role.ATTENDEE))));
         when(hasher.matches(PASSWORD, HASH)).thenReturn(false);
 
-        assertThatThrownBy(() -> authenticate.login(RAW_EMAIL, PASSWORD))
+        assertThatThrownBy(() -> login.login(RAW_EMAIL, PASSWORD))
                 .isInstanceOf(InvalidCredentialsException.class)
                 .hasMessage("Email or password is incorrect.");
 
-        var order = inOrder(hasher, transactions);
+        var order = inOrder(hasher, loginTx);
         order.verify(hasher).matches(PASSWORD, HASH);
-        order.verify(transactions).recordFailedLogin(USER_ID);
+        order.verify(loginTx).recordFailedLogin(USER_ID);
         verify(hasher, times(1)).matches(any(), any());
-        verify(transactions, never()).startSession(any());
+        verify(loginTx, never()).startSession(any());
         verifyNoInteractions(accessTokens);
     }
 
@@ -89,16 +89,16 @@ class LoginUseCaseTest {
         when(users.findByEmail(EMAIL))
                 .thenReturn(Optional.of(user(UserStatus.LOCKED, Set.of(Role.ATTENDEE))));
         when(hasher.matches(PASSWORD, HASH)).thenReturn(true);
-        when(transactions.startSession(USER_ID)).thenReturn(Optional.empty());
+        when(loginTx.startSession(USER_ID)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> authenticate.login(RAW_EMAIL, PASSWORD))
+        assertThatThrownBy(() -> login.login(RAW_EMAIL, PASSWORD))
                 .isInstanceOf(InvalidCredentialsException.class)
                 .hasMessage("Email or password is incorrect.");
 
         verify(hasher).matches(PASSWORD, HASH);
         verify(hasher, times(1)).matches(any(), any());
-        verify(transactions).startSession(USER_ID);
-        verify(transactions, never()).recordFailedLogin(any());
+        verify(loginTx).startSession(USER_ID);
+        verify(loginTx, never()).recordFailedLogin(any());
         verifyNoInteractions(accessTokens);
     }
 
@@ -116,7 +116,7 @@ class LoginUseCaseTest {
         when(users.findByEmail(EMAIL))
                 .thenReturn(Optional.of(user(UserStatus.ACTIVE, Set.of(Role.ATTENDEE))));
         when(hasher.matches(PASSWORD, HASH)).thenReturn(true);
-        when(transactions.startSession(USER_ID))
+        when(loginTx.startSession(USER_ID))
                 .thenReturn(
                         Optional.of(
                                 new CommittedSession(
@@ -125,14 +125,14 @@ class LoginUseCaseTest {
                                         Duration.ofDays(7))));
         when(accessTokens.issue(USER_ID, currentRoles)).thenReturn(issued);
 
-        AuthenticatedSession session = authenticate.login(RAW_EMAIL, PASSWORD);
+        AuthenticatedSession session = login.login(RAW_EMAIL, PASSWORD);
 
-        var order = inOrder(hasher, transactions, accessTokens);
+        var order = inOrder(hasher, loginTx, accessTokens);
         order.verify(hasher).matches(PASSWORD, HASH);
-        order.verify(transactions).startSession(USER_ID);
+        order.verify(loginTx).startSession(USER_ID);
         order.verify(accessTokens).issue(USER_ID, currentRoles);
         verify(hasher, times(1)).matches(any(), any());
-        verify(transactions, never()).recordFailedLogin(any());
+        verify(loginTx, never()).recordFailedLogin(any());
         assertThat(session.accessToken()).isSameAs(issued);
         assertThat(session.refreshToken()).isEqualTo("refresh-token");
         assertThat(session.refreshTokenTtl()).isEqualTo(Duration.ofDays(7));
@@ -141,17 +141,17 @@ class LoginUseCaseTest {
 
     @Test
     void invalidPasswordDoesNotCountAsFailure() {
-        assertThatThrownBy(() -> authenticate.login(RAW_EMAIL, "short"))
+        assertThatThrownBy(() -> login.login(RAW_EMAIL, "short"))
                 .isInstanceOf(IllegalArgumentException.class);
-        verifyNoInteractions(users, transactions, accessTokens);
+        verifyNoInteractions(users, loginTx, accessTokens);
         verify(hasher, never()).matches(any(), any());
     }
 
     @Test
     void invalidEmailDoesNotCountAsFailure() {
-        assertThatThrownBy(() -> authenticate.login("not-an-email", PASSWORD))
+        assertThatThrownBy(() -> login.login("not-an-email", PASSWORD))
                 .isInstanceOf(IllegalArgumentException.class);
-        verifyNoInteractions(users, transactions, accessTokens);
+        verifyNoInteractions(users, loginTx, accessTokens);
         verify(hasher, never()).matches(any(), any());
     }
 

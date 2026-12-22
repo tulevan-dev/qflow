@@ -57,8 +57,8 @@ class AuthControllerTests {
 
     @Autowired private MockMvc mockMvc;
     @MockitoBean private RegisterUserUseCase registerUser;
-    @MockitoBean private LoginUseCase authenticate;
-    @MockitoBean private RefreshTokenUseCase refreshSession;
+    @MockitoBean private LoginUseCase login;
+    @MockitoBean private RefreshTokenUseCase refreshToken;
 
     @Test
     void returns201WithIdEmailRolesAndNoHash() throws Exception {
