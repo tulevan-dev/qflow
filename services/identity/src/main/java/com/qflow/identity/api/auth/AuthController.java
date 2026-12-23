@@ -4,6 +4,7 @@ import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
 
 import com.qflow.identity.application.result.AuthenticatedSession;
 import com.qflow.identity.application.usecase.auth.LoginUseCase;
+import com.qflow.identity.application.usecase.auth.LogoutUseCase;
 import com.qflow.identity.application.usecase.auth.RefreshTokenUseCase;
 import com.qflow.identity.application.usecase.auth.RegisterUserUseCase;
 import com.qflow.identity.domain.user.User;
@@ -28,14 +29,17 @@ public class AuthController {
     private final RegisterUserUseCase registerUser;
     private final LoginUseCase login;
     private final RefreshTokenUseCase refreshToken;
+    private final LogoutUseCase logout;
 
     public AuthController(
             RegisterUserUseCase registerUser,
             LoginUseCase login,
-            RefreshTokenUseCase refreshToken) {
+            RefreshTokenUseCase refreshToken,
+            LogoutUseCase logout) {
         this.registerUser = registerUser;
         this.login = login;
         this.refreshToken = refreshToken;
+        this.logout = logout;
     }
 
     @PostMapping(
@@ -59,10 +63,23 @@ public class AuthController {
     @PostMapping(path = "/refresh", produces = APPLICATION_JSON_VALUE)
     public ResponseEntity<SessionResponse> refresh(
             @CookieValue(name = "refresh_token", required = false) @Nullable Cookie cookie) {
-        // Spring URL-decodes String cookie values and returns 500 for malformed ones.
-        String cookieValue = cookie == null ? null : cookie.getValue();
-        AuthenticatedSession session = refreshToken.refresh(cookieValue);
+        AuthenticatedSession session = refreshToken.refresh(cookieValue(cookie));
         return sessionResponse(session);
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout(
+            @CookieValue(name = "refresh_token", required = false) @Nullable Cookie cookie) {
+        logout.logout(cookieValue(cookie));
+        return ResponseEntity.noContent()
+                .cacheControl(CacheControl.noStore())
+                .header(HttpHeaders.SET_COOKIE, RefreshTokenCookie.clear().toString())
+                .build();
+    }
+
+    private static @Nullable String cookieValue(@Nullable Cookie cookie) {
+        // Spring URL-decodes String cookie values and returns 500 for malformed ones.
+        return cookie == null ? null : cookie.getValue();
     }
 
     private static ResponseEntity<SessionResponse> sessionResponse(AuthenticatedSession session) {

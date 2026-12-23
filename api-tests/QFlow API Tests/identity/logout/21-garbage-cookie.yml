@@ -1,0 +1,45 @@
+info:
+  name: "204 logout with garbage refresh cookie"
+  type: http
+  seq: 21
+
+http:
+  method: POST
+  url: "{{identityBaseUrl}}/api/v1/auth/logout"
+  headers:
+    - name: Origin
+      value: "http://localhost:3000"
+    - name: X-QFlow-CSRF
+      value: "1"
+    - name: Cookie
+      value: "refresh_token=garbage"
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        await bru.cookies.jar().clear();
+    - type: tests
+      code: |-
+        test('204 No Content', () => expect(res.getStatus()).to.equal(204));
+        test('Response has no body', () => {
+          const body = res.getBody();
+          expect(body === '' || body === null || body === undefined).to.equal(true);
+        });
+        test('Logout response is not cacheable', () => {
+          expect(res.getHeader('cache-control')).to.equal('no-store');
+        });
+        test('Clears refresh cookie with required attributes', () => {
+          const cookies = [].concat(res.getHeader('set-cookie'));
+          expect(cookies).to.have.lengthOf(1);
+          const cookie = cookies[0];
+          expect(cookie).to.match(/^refresh_token=;/);
+          const [, ...attributes] = cookie.split(';').map((part) => part.trim());
+          expect(attributes).to.include.members([
+            'Path=/api/v1/auth', 'Max-Age=0', 'Secure', 'HttpOnly', 'SameSite=Strict'
+          ]);
+          expect(attributes.some((attribute) => /^Domain=/i.test(attribute))).to.equal(false);
+        });
+
+settings:
+  encodeUrl: true
