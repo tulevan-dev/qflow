@@ -1,0 +1,87 @@
+info:
+  name: "204 logout revokes refresh token family and clears cookie"
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{identityBaseUrl}}/api/v1/auth/logout"
+  headers:
+    - name: Origin
+      value: "http://localhost:3000"
+    - name: X-QFlow-CSRF
+      value: "1"
+    - name: Cookie
+      value: "refresh_token={{loggedOutToken}}"
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        await bru.cookies.jar().clear();
+
+        const send = async (config) => {
+          try {
+            return await bru.sendRequest(config);
+          } catch (error) {
+            return error.response || { status: error.status, headers: {} };
+          }
+        };
+
+        const unique = `${Date.now()}.${Math.floor(Math.random() * 1e9)}`;
+        const email = `qa.${unique}@example.com`;
+        const password = bru.getEnvVar('testPassword');
+
+        const registered = await send({
+          method: 'POST',
+          url: bru.interpolate('{{identityBaseUrl}}/api/v1/auth/register'),
+          headers: { 'Content-Type': 'application/json' },
+          data: { email, password }
+        });
+        bru.setVar('seedStatus', registered.status);
+
+        const loggedIn = await send({
+          method: 'POST',
+          url: bru.interpolate('{{identityBaseUrl}}/api/v1/auth/login'),
+          headers: { 'Content-Type': 'application/json' },
+          data: { email, password }
+        });
+        bru.setVar('loginStatus', loggedIn.status);
+
+        const cookies = [].concat(loggedIn.headers?.['set-cookie'] || []);
+        const match = cookies
+          .map((cookie) => cookie.match(/^refresh_token=([A-Za-z0-9_-]{43});/))
+          .find(Boolean);
+        bru.setVar('loggedOutToken', match ? match[1] : '');
+
+        await bru.cookies.jar().clear();
+    - type: tests
+      code: |-
+        const loggedOutToken = bru.getVar('loggedOutToken');
+        test('seed registration and login succeeded', () => {
+          expect(bru.getVar('seedStatus')).to.equal(201);
+          expect(bru.getVar('loginStatus')).to.equal(200);
+          expect(loggedOutToken).to.match(/^[A-Za-z0-9_-]{43}$/);
+        });
+        test('204 No Content', () => expect(res.getStatus()).to.equal(204));
+        test('Response has no body', () => {
+          const body = res.getBody();
+          expect(body === '' || body === null || body === undefined).to.equal(true);
+        });
+        test('Logout response is not cacheable', () => {
+          expect(res.getHeader('cache-control')).to.equal('no-store');
+        });
+        test('Clears refresh cookie with required attributes', () => {
+          const cookies = [].concat(res.getHeader('set-cookie'));
+          expect(cookies).to.have.lengthOf(1);
+          const cookie = cookies[0];
+          expect(cookie).to.match(/^refresh_token=;/);
+          const [, ...attributes] = cookie.split(';').map((part) => part.trim());
+          expect(attributes).to.include.members([
+            'Path=/api/v1/auth', 'Max-Age=0', 'Secure', 'HttpOnly', 'SameSite=Strict'
+          ]);
+          expect(attributes.some((attribute) => /^Domain=/i.test(attribute))).to.equal(false);
+        });
+
+settings:
+  encodeUrl: true
