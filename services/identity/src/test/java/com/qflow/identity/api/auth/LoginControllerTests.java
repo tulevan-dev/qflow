@@ -18,6 +18,7 @@ import com.qflow.identity.api.error.IdentityExceptionHandler;
 import com.qflow.identity.application.result.AuthenticatedSession;
 import com.qflow.identity.application.result.IssuedAccessToken;
 import com.qflow.identity.application.usecase.auth.LoginUseCase;
+import com.qflow.identity.application.usecase.auth.LogoutUseCase;
 import com.qflow.identity.application.usecase.auth.RefreshTokenUseCase;
 import com.qflow.identity.application.usecase.auth.RegisterUserUseCase;
 import com.qflow.identity.domain.exception.InvalidCredentialsException;
@@ -62,6 +63,7 @@ class LoginControllerTests {
     @MockitoBean private RegisterUserUseCase registerUser;
     @MockitoBean private LoginUseCase login;
     @MockitoBean private RefreshTokenUseCase refreshToken;
+    @MockitoBean private LogoutUseCase logout;
 
     @Test
     void returnsSessionBodyCookieAndNoStore() throws Exception {
