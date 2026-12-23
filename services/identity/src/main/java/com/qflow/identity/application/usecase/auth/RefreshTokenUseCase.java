@@ -5,8 +5,8 @@ import com.qflow.identity.application.port.RefreshTokenGenerator;
 import com.qflow.identity.application.result.AuthenticatedSession;
 import com.qflow.identity.application.result.IssuedAccessToken;
 import com.qflow.identity.domain.exception.InvalidRefreshTokenException;
+import com.qflow.identity.domain.token.RefreshTokenPolicy;
 import com.qflow.identity.domain.user.User;
-import java.util.regex.Pattern;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
@@ -14,8 +14,6 @@ import org.springframework.stereotype.Service;
 @Service
 @Slf4j
 public class RefreshTokenUseCase {
-
-    private static final Pattern TOKEN_PATTERN = Pattern.compile("[A-Za-z0-9_-]{43}");
 
     private final RefreshTokenGenerator generator;
     private final RefreshTx refreshTx;
@@ -29,7 +27,7 @@ public class RefreshTokenUseCase {
     }
 
     public AuthenticatedSession refresh(@Nullable String cookieValue) {
-        if (cookieValue == null || !TOKEN_PATTERN.matcher(cookieValue).matches()) {
+        if (!RefreshTokenPolicy.isWellFormed(cookieValue)) {
             throw new InvalidRefreshTokenException();
         }
 
