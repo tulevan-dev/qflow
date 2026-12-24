@@ -23,8 +23,11 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.IllegalTransactionStateException;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -45,6 +48,7 @@ class JpaUserRepositoryTests {
     @Autowired private UserRepository repository;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private EntityManager entityManager;
+    @Autowired private PlatformTransactionManager transactionManager;
 
     @Test
     void addPersistsUserAndAttendeeRole() {
@@ -193,6 +197,92 @@ class JpaUserRepositoryTests {
     }
 
     @Test
+    void updateAccessPersistsRolesAndStatusOnly() {
+        User user = newUser();
+        repository.add(user);
+        Instant lockedUntil = NOW.plusSeconds(900);
+        jdbc.update(
+                "UPDATE users SET failed_login_count = 4, locked_until = ? WHERE id = ?",
+                OffsetDateTime.ofInstant(lockedUntil, java.time.ZoneOffset.UTC),
+                user.getId());
+        entityManager.clear();
+
+        assertThat(repository.findByIdForUpdate(user.getId())).isPresent();
+        Instant updatedAt = NOW.plusSeconds(120);
+        User updated =
+                new User(
+                        user.getId(),
+                        Email.of("different@example.com"),
+                        "different-hash",
+                        UserStatus.LOCKED,
+                        Set.of(Role.MODERATOR, Role.ADMIN),
+                        0,
+                        null,
+                        updatedAt,
+                        updatedAt,
+                        null);
+
+        repository.updateAccess(updated);
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(repository.findById(user.getId()))
+                .hasValueSatisfying(found -> {
+                    assertThat(found.getStatus()).isEqualTo(UserStatus.LOCKED);
+                    assertThat(found.getRoles())
+                            .containsExactlyInAnyOrder(Role.MODERATOR, Role.ADMIN);
+                    assertThat(found.getUpdatedAt()).isEqualTo(updatedAt);
+                    assertThat(found.getEmail()).isEqualTo(user.getEmail());
+                    assertThat(found.getPasswordHash()).isEqualTo(user.getPasswordHash());
+                    assertThat(found.getFailedLoginCount()).isEqualTo(4);
+                    assertThat(found.getLockedUntil()).isEqualTo(lockedUntil);
+                    assertThat(found.getCreatedAt()).isEqualTo(user.getCreatedAt());
+                });
+    }
+
+    @Test
+    void existsOtherActiveAdminIgnoresSelfLockedDeletedAndNonAdmins() {
+        User targetAdmin =
+                persistUserWith("target-admin@example.com", UserStatus.ACTIVE, Set.of(Role.ADMIN));
+        persistUserWith("locked-admin@example.com", UserStatus.LOCKED, Set.of(Role.ADMIN));
+        persistUserWith("deleted-admin@example.com", UserStatus.DELETED, Set.of(Role.ADMIN));
+        persistUserWith("active-attendee@example.com", UserStatus.ACTIVE, Set.of(Role.ATTENDEE));
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(repository.existsOtherActiveAdmin(targetAdmin.getId())).isFalse();
+
+        persistUserWith("other-admin@example.com", UserStatus.ACTIVE, Set.of(Role.ADMIN));
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(repository.existsOtherActiveAdmin(targetAdmin.getId())).isTrue();
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void adminInvariantLockIsHeldUntilTransactionEnds() {
+        TransactionTemplate outerTx = new TransactionTemplate(transactionManager);
+        TransactionTemplate probeTx = new TransactionTemplate(transactionManager);
+        probeTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+
+        outerTx.executeWithoutResult(status -> {
+            repository.lockAdminInvariant();
+            Boolean acquiredWhileHeld =
+                    probeTx.execute(probeStatus ->
+                            jdbc.queryForObject(
+                                    "SELECT pg_try_advisory_xact_lock(1009001)", Boolean.class));
+            assertThat(acquiredWhileHeld).isFalse();
+        });
+
+        Boolean acquiredAfterCommit =
+                probeTx.execute(probeStatus ->
+                        jdbc.queryForObject(
+                                "SELECT pg_try_advisory_xact_lock(1009001)", Boolean.class));
+        assertThat(acquiredAfterCommit).isTrue();
+    }
+
+    @Test
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     void loginLockAndUpdateRequireAnExistingTransaction() {
         User user = newUser();
@@ -200,6 +290,29 @@ class JpaUserRepositoryTests {
                 .isInstanceOf(IllegalTransactionStateException.class);
         assertThatThrownBy(() -> repository.updateLoginState(user))
                 .isInstanceOf(IllegalTransactionStateException.class);
+        assertThatThrownBy(() -> repository.lockAdminInvariant())
+                .isInstanceOf(IllegalTransactionStateException.class);
+        assertThatThrownBy(() -> repository.existsOtherActiveAdmin(user.getId()))
+                .isInstanceOf(IllegalTransactionStateException.class);
+        assertThatThrownBy(() -> repository.updateAccess(user))
+                .isInstanceOf(IllegalTransactionStateException.class);
+    }
+
+    private User persistUserWith(String email, UserStatus status, Set<Role> roles) {
+        User user =
+                new User(
+                        UUID.randomUUID(),
+                        Email.of(email),
+                        "test-hash",
+                        status,
+                        roles,
+                        0,
+                        null,
+                        NOW,
+                        NOW,
+                        status == UserStatus.DELETED ? NOW : null);
+        repository.add(user);
+        return user;
     }
 
     private User newUser() {

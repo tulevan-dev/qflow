@@ -79,6 +79,13 @@ public class UserEntity {
         updatedAt = user.getUpdatedAt();
     }
 
+    void applyAccess(User user) {
+        status = user.getStatus();
+        roles.retainAll(user.getRoles());
+        roles.addAll(user.getRoles());
+        updatedAt = user.getUpdatedAt();
+    }
+
     User toDomain() {
         return new User(
                 id,

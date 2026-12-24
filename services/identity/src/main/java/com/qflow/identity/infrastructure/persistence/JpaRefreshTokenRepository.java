@@ -111,4 +111,18 @@ public class JpaRefreshTokenRepository implements RefreshTokenRepository {
                 .setParameter("familyId", familyId)
                 .executeUpdate();
     }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public int revokeActiveByUser(UUID userId, Instant now) {
+        Objects.requireNonNull(userId, "userId must not be null");
+        Objects.requireNonNull(now, "now must not be null");
+        return entityManager
+                .createQuery(
+                        "update RefreshTokenEntity t set t.revokedAt = :now "
+                                + "where t.userId = :userId and t.revokedAt is null")
+                .setParameter("now", now)
+                .setParameter("userId", userId)
+                .executeUpdate();
+    }
 }

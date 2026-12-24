@@ -20,4 +20,13 @@ public interface UserRepository {
 
     /** Updates the login state of a user locked by the current transaction. */
     void updateLoginState(User user);
+
+    /** Serializes transactions that check or alter the active ADMIN invariant. */
+    void lockAdminInvariant();
+
+    /** Returns whether another ACTIVE account holds the ADMIN role. */
+    boolean existsOtherActiveAdmin(UUID userId);
+
+    /** Updates status, roles, and updatedAt of a user locked by the current transaction. */
+    void updateAccess(User user);
 }

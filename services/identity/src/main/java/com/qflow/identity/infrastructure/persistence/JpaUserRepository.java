@@ -6,6 +6,7 @@ import com.qflow.identity.domain.user.User;
 import com.qflow.identity.domain.user.UserRepository;
 import jakarta.persistence.EntityManager;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import org.hibernate.exception.ConstraintViolationException;
@@ -17,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class JpaUserRepository implements UserRepository {
 
     private static final String EMAIL_UNIQUE_INDEX = "ux_users_email_lower";
+    private static final long ADMIN_INVARIANT_LOCK = 1_009_001L;
 
     private final EntityManager entityManager;
 
@@ -79,6 +81,44 @@ public class JpaUserRepository implements UserRepository {
     @Transactional(propagation = Propagation.MANDATORY)
     public void updateLoginState(User user) {
         entityManager.getReference(UserEntity.class, user.getId()).applyLoginState(user);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lockAdminInvariant() {
+        entityManager
+                .createNativeQuery("SELECT 1 FROM pg_advisory_xact_lock(:key)")
+                .setParameter("key", ADMIN_INVARIANT_LOCK)
+                .getSingleResult();
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean existsOtherActiveAdmin(UUID userId) {
+        Objects.requireNonNull(userId, "userId must not be null");
+        return Boolean.TRUE.equals(
+                entityManager
+                        .createNativeQuery(
+                                """
+                                SELECT EXISTS (
+                                    SELECT 1
+                                    FROM users u
+                                    JOIN user_roles r ON r.user_id = u.id
+                                    WHERE u.id <> :userId
+                                      AND u.status = 'ACTIVE'
+                                      AND r.role = 'ADMIN'
+                                )
+                                """,
+                                Boolean.class)
+                        .setParameter("userId", userId)
+                        .getSingleResult());
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void updateAccess(User user) {
+        Objects.requireNonNull(user, "user must not be null");
+        entityManager.getReference(UserEntity.class, user.getId()).applyAccess(user);
     }
 
     private static boolean violatesUniqueEmailIndex(ConstraintViolationException ex) {

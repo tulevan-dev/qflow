@@ -324,6 +324,59 @@ class JpaRefreshTokenRepositoryTests {
     }
 
     @Test
+    void revokeActiveByUserKeepsOtherUsersAndEarlierRevocations() {
+        User target = persistUser("revoke-target@example.com");
+        User other = persistUser("revoke-other@example.com");
+        Instant previousRevoke = NOW.minusSeconds(3600);
+        RefreshToken alreadyRevoked =
+                new RefreshToken(
+                        UUID.randomUUID(),
+                        target.getId(),
+                        "1".repeat(64),
+                        UUID.randomUUID(),
+                        NOW.minusSeconds(7200),
+                        NOW.plus(Duration.ofDays(7)),
+                        NOW.plus(Duration.ofDays(30)),
+                        previousRevoke,
+                        null);
+        RefreshToken activeFamilyOne =
+                RefreshToken.startFamily(
+                        target.getId(),
+                        "2".repeat(64),
+                        NOW.minusSeconds(1800),
+                        Duration.ofDays(7),
+                        Duration.ofDays(30));
+        RefreshToken activeFamilyTwo =
+                RefreshToken.startFamily(
+                        target.getId(),
+                        "3".repeat(64),
+                        NOW.minusSeconds(900),
+                        Duration.ofDays(7),
+                        Duration.ofDays(30));
+        RefreshToken otherUserActive =
+                RefreshToken.startFamily(
+                        other.getId(),
+                        "4".repeat(64),
+                        NOW,
+                        Duration.ofDays(7),
+                        Duration.ofDays(30));
+        repository.add(alreadyRevoked);
+        repository.add(activeFamilyOne);
+        repository.add(activeFamilyTwo);
+        repository.add(otherUserActive);
+        entityManager.flush();
+        entityManager.clear();
+
+        int revokedCount = repository.revokeActiveByUser(target.getId(), NOW);
+
+        assertThat(revokedCount).isEqualTo(2);
+        assertThat(storedRevokedAt(alreadyRevoked.id())).isEqualTo(previousRevoke);
+        assertThat(storedRevokedAt(activeFamilyOne.id())).isEqualTo(NOW);
+        assertThat(storedRevokedAt(activeFamilyTwo.id())).isEqualTo(NOW);
+        assertThat(storedRevokedAt(otherUserActive.id())).isNull();
+    }
+
+    @Test
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     void allMethodsRequireAnExistingTransaction() {
         RefreshToken token = newToken(UUID.randomUUID());
@@ -338,6 +391,8 @@ class JpaRefreshTokenRepositoryTests {
         assertThatThrownBy(() -> repository.linkReplacement(token.id(), UUID.randomUUID()))
                 .isInstanceOf(IllegalTransactionStateException.class);
         assertThatThrownBy(() -> repository.revokeActiveInFamily(token.familyId(), NOW))
+                .isInstanceOf(IllegalTransactionStateException.class);
+        assertThatThrownBy(() -> repository.revokeActiveByUser(token.userId(), NOW))
                 .isInstanceOf(IllegalTransactionStateException.class);
     }
 

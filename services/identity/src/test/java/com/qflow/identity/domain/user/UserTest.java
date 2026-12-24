@@ -3,15 +3,19 @@ package com.qflow.identity.domain.user;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.qflow.identity.domain.exception.OrganizerRoleChangeException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class UserTest {
 
@@ -136,6 +140,113 @@ class UserTest {
             names = {"LOCKED", "DELETED"})
     void lockedAndDeletedUsersAreNotActive(UserStatus status) {
         assertThat(user(status, 0, null).isActive()).isFalse();
+    }
+
+    @Test
+    void changeRolesReplacesRolesAndUpdatesTimestamp() {
+        Instant now = FIXED_CLOCK.instant();
+        Instant lockedUntil = now.plusSeconds(300);
+        User original = user(UserStatus.ACTIVE, 4, lockedUntil);
+
+        User updated = original.changeRoles(Set.of(Role.ATTENDEE, Role.MODERATOR), now);
+
+        assertThat(updated.getRoles()).containsExactlyInAnyOrder(Role.ATTENDEE, Role.MODERATOR);
+        assertThat(updated.getUpdatedAt()).isEqualTo(now);
+        assertThat(updated.getId()).isEqualTo(original.getId());
+        assertThat(updated.getEmail()).isEqualTo(original.getEmail());
+        assertThat(updated.getPasswordHash()).isEqualTo(original.getPasswordHash());
+        assertThat(updated.getStatus()).isEqualTo(original.getStatus());
+        assertThat(updated.getFailedLoginCount()).isEqualTo(4);
+        assertThat(updated.getLockedUntil()).isEqualTo(lockedUntil);
+        assertThat(updated.getCreatedAt()).isEqualTo(original.getCreatedAt());
+        assertThat(updated.getDeletedAt()).isEqualTo(original.getDeletedAt());
+    }
+
+    @ParameterizedTest
+    @MethodSource("invalidOrganizerChanges")
+    void changeRolesRejectsAddingOrRemovingOrganizer(Set<Role> currentRoles, Set<Role> newRoles) {
+        User original = userWithRoles(UserStatus.ACTIVE, currentRoles);
+
+        assertThatThrownBy(() -> original.changeRoles(newRoles, FIXED_CLOCK.instant()))
+                .isInstanceOf(OrganizerRoleChangeException.class);
+    }
+
+    private static Stream<Arguments> invalidOrganizerChanges() {
+        return Stream.of(
+                Arguments.of(Set.of(Role.ATTENDEE), Set.of(Role.ATTENDEE, Role.ORGANIZER)),
+                Arguments.of(Set.of(Role.ATTENDEE, Role.ORGANIZER), Set.of(Role.ATTENDEE)));
+    }
+
+    @Test
+    void changeRolesKeepsExistingOrganizer() {
+        Instant now = FIXED_CLOCK.instant();
+        User original = userWithRoles(UserStatus.ACTIVE, Set.of(Role.ORGANIZER, Role.ATTENDEE));
+
+        User updated = original.changeRoles(Set.of(Role.ORGANIZER, Role.MODERATOR), now);
+
+        assertThat(updated.getRoles()).containsExactlyInAnyOrder(Role.ORGANIZER, Role.MODERATOR);
+        assertThat(updated.getUpdatedAt()).isEqualTo(now);
+    }
+
+    @Test
+    void changeStatusLocksAndActivates() {
+        Instant now = FIXED_CLOCK.instant();
+        Instant lockedUntil = now.plusSeconds(300);
+        User active = user(UserStatus.ACTIVE, 3, lockedUntil);
+
+        User locked = active.changeStatus(UserStatus.LOCKED, now);
+        assertThat(locked.getStatus()).isEqualTo(UserStatus.LOCKED);
+        assertThat(locked.getUpdatedAt()).isEqualTo(now);
+        assertThat(locked.getFailedLoginCount()).isEqualTo(3);
+        assertThat(locked.getLockedUntil()).isEqualTo(lockedUntil);
+
+        Instant reactivatedAt = now.plusSeconds(60);
+        User reactivated = locked.changeStatus(UserStatus.ACTIVE, reactivatedAt);
+        assertThat(reactivated.getStatus()).isEqualTo(UserStatus.ACTIVE);
+        assertThat(reactivated.getUpdatedAt()).isEqualTo(reactivatedAt);
+        assertThat(reactivated.getFailedLoginCount()).isEqualTo(3);
+        assertThat(reactivated.getLockedUntil()).isEqualTo(lockedUntil);
+    }
+
+    @Test
+    void changeStatusRejectsDeleted() {
+        User active = user(UserStatus.ACTIVE, 0, null);
+
+        assertThatThrownBy(() -> active.changeStatus(UserStatus.DELETED, FIXED_CLOCK.instant()))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void unchangedAccessReturnsSameInstance() {
+        Instant now = FIXED_CLOCK.instant();
+        User active = userWithRoles(UserStatus.ACTIVE, Set.of(Role.ATTENDEE, Role.MODERATOR));
+
+        assertThat(active.changeRoles(Set.of(Role.MODERATOR, Role.ATTENDEE), now)).isSameAs(active);
+        assertThat(active.changeStatus(UserStatus.ACTIVE, now)).isSameAs(active);
+    }
+
+    @Test
+    void isActiveAdminRequiresBothRoleAndStatus() {
+        assertThat(userWithRoles(UserStatus.ACTIVE, Set.of(Role.ADMIN)).isActiveAdmin()).isTrue();
+        assertThat(userWithRoles(UserStatus.LOCKED, Set.of(Role.ADMIN)).isActiveAdmin()).isFalse();
+        assertThat(userWithRoles(UserStatus.DELETED, Set.of(Role.ADMIN)).isActiveAdmin()).isFalse();
+        assertThat(userWithRoles(UserStatus.ACTIVE, Set.of(Role.ATTENDEE)).isActiveAdmin())
+                .isFalse();
+    }
+
+    private static User userWithRoles(UserStatus status, Set<Role> roles) {
+        Instant previousUpdate = FIXED_CLOCK.instant().minusSeconds(60);
+        return new User(
+                UUID.randomUUID(),
+                Email.of("user@example.com"),
+                "$2a$12$hash",
+                status,
+                roles,
+                0,
+                null,
+                previousUpdate,
+                previousUpdate,
+                status == UserStatus.DELETED ? previousUpdate : null);
     }
 
     private static User user(UserStatus status, int failures, Instant lockedUntil) {
