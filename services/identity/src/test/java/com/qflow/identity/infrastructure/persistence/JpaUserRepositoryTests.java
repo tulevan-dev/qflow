@@ -116,6 +116,29 @@ class JpaUserRepositoryTests {
     }
 
     @Test
+    void findByIdReturnsUserWithRoles() {
+        User user = newUser();
+        repository.add(user);
+        jdbc.update("UPDATE users SET status = 'LOCKED' WHERE id = ?", user.getId());
+        jdbc.update("INSERT INTO user_roles (user_id, role) VALUES (?, 'MODERATOR')", user.getId());
+        entityManager.clear();
+
+        assertThat(repository.findById(user.getId()))
+                .hasValueSatisfying(found -> {
+                    assertThat(found.getId()).isEqualTo(user.getId());
+                    assertThat(found.getEmail()).isEqualTo(Email.of(EMAIL));
+                    assertThat(found.getStatus()).isEqualTo(UserStatus.LOCKED);
+                    assertThat(found.getRoles())
+                            .containsExactlyInAnyOrder(Role.ATTENDEE, Role.MODERATOR);
+                });
+    }
+
+    @Test
+    void findByIdReturnsEmptyForUnknownId() {
+        assertThat(repository.findById(UUID.randomUUID())).isEmpty();
+    }
+
+    @Test
     void findByIdForUpdateReturnsCurrentUser() {
         User user = newUser();
         repository.add(user);

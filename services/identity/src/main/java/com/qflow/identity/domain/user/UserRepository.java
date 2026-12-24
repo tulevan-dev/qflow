@@ -10,6 +10,8 @@ public interface UserRepository {
 
     Optional<User> findByEmail(Email email);
 
+    Optional<User> findById(UUID id);
+
     /**
      * Locks the user row until the existing transaction ends. This must be the transaction's first
      * read of this user.

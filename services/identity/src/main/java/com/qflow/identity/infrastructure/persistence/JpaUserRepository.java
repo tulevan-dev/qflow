@@ -52,6 +52,13 @@ public class JpaUserRepository implements UserRepository {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public Optional<User> findById(UUID id) {
+        return Optional.ofNullable(entityManager.find(UserEntity.class, id))
+                .map(UserEntity::toDomain);
+    }
+
+    @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public Optional<User> findByIdForUpdate(UUID id) {
         var lockedRows =

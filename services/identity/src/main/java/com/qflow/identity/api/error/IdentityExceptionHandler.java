@@ -1,6 +1,7 @@
 package com.qflow.identity.api.error;
 
 import com.qflow.identity.api.auth.RefreshTokenCookie;
+import com.qflow.identity.domain.exception.AccountUnavailableException;
 import com.qflow.identity.domain.exception.EmailAlreadyRegisteredException;
 import com.qflow.identity.domain.exception.InvalidCredentialsException;
 import com.qflow.identity.domain.exception.InvalidRefreshTokenException;
@@ -62,6 +63,20 @@ public class IdentityExceptionHandler extends ResponseEntityExceptionHandler {
                         ? "Bearer error=\"invalid_token\""
                         : "Bearer";
         headers.set(HttpHeaders.WWW_AUTHENTICATE, challenge);
+        return createProblem(
+                HttpStatus.UNAUTHORIZED,
+                "invalid-token",
+                "Access token is missing or invalid.",
+                headers,
+                ex,
+                request);
+    }
+
+    @ExceptionHandler(AccountUnavailableException.class)
+    public ResponseEntity<Object> handleAccountUnavailable(
+            AccountUnavailableException ex, WebRequest request) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.set(HttpHeaders.WWW_AUTHENTICATE, "Bearer error=\"invalid_token\"");
         return createProblem(
                 HttpStatus.UNAUTHORIZED,
                 "invalid-token",
