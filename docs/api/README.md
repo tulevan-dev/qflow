@@ -30,7 +30,7 @@ npx --yes @redocly/cli@2.12.0 lint --extends spec docs/api/openapi-phase0.yaml
 
 Bản thiết kế P1-T01 mô tả endpoint auth, user, organizer, admin và JWKS qua Gateway. Gateway hiện phục vụ Swagger UI của Phase 0. [OpenAPI Phase 1](openapi-phase1.yaml) · [Thiết kế P1-T01](../diagrams/phase-1-identity-gateway/07-t01-design.md)
 
-Identity đã triển khai `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout` và `GET /.well-known/jwks.json`. Kiểm tra CSRF (`Origin`, `X-QFlow-CSRF` và phản hồi `403`) cho `/api/v1/auth/refresh` và `/api/v1/auth/logout` chờ `P1-T14`. Gateway chưa có route tới Identity. Khi chạy Identity trên host, gọi trực tiếp qua `http://127.0.0.1:8082` theo [hướng dẫn chạy Bruno](../../api-tests/README.md#chạy-local).
+Identity đã triển khai `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout`, `GET /.well-known/jwks.json`, `GET /api/v1/users/me`, `PUT /api/v1/admin/users/{userId}/roles` và `PATCH /api/v1/admin/users/{userId}/status`. Kiểm tra CSRF (`Origin`, `X-QFlow-CSRF` và phản hồi `403`) cho `/api/v1/auth/refresh` và `/api/v1/auth/logout` chờ `P1-T14`. Gateway chưa có route tới Identity. Khi chạy Identity trên host, gọi trực tiếp qua `http://127.0.0.1:8082` theo [hướng dẫn chạy Bruno](../../api-tests/README.md#chạy-local).
 
 ```bash
 npx --yes @redocly/cli@2.12.0 lint --extends spec docs/api/openapi-phase0.yaml docs/api/openapi-phase1.yaml

@@ -1,5 +1,5 @@
 info:
-  name: "404 unknown path"
+  name: "401 unknown path without token"
   type: http
   seq: 1
 
@@ -12,10 +12,11 @@ runtime:
     - type: tests
       code: |-
         const body = res.getBody();
-        test('404 Not Found', () => expect(res.getStatus()).to.equal(404));
-        test('not-found problem with instance', () => {
-          expect(body.type).to.equal('https://qflow.local/problems/not-found');
+        test('401 Unauthorized', () => expect(res.getStatus()).to.equal(401));
+        test('invalid-token problem with instance and Bearer challenge', () => {
+          expect(body.type).to.equal('https://qflow.local/problems/invalid-token');
           expect(body.instance).to.equal('/api/v1/does-not-exist');
+          expect(res.getHeader('www-authenticate')).to.equal('Bearer');
         });
 
 settings:

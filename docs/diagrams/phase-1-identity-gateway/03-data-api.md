@@ -77,7 +77,8 @@ erDiagram
 | Reuse detected | UPDATE revoke cả family | |
 | Logout | UPDATE revoke family | idempotent |
 | ADMIN approve organizer | UPDATE `organizer_profiles` + INSERT `user_roles ORGANIZER` | hồ sơ và role luôn khớp nhau |
-| ADMIN đổi role | thay đổi `user_roles` | |
+| ADMIN đổi role | `pg_advisory_xact_lock` → khóa hàng `users` → kiểm còn ADMIN `ACTIVE` khác → thay đổi `user_roles` | ngăn hai ADMIN hạ quyền nhau cùng lúc làm hệ thống hết ADMIN `ACTIVE` |
+| ADMIN khóa user | `pg_advisory_xact_lock` → khóa hàng `users` → kiểm còn ADMIN `ACTIVE` khác → đổi `status` + thu hồi mọi `refresh_tokens` đang hoạt động | bảo toàn bất biến ADMIN `ACTIVE` và không để phiên cũ sống lại khi mở khóa |
 
 ### 11.4 Migration (Flyway)
 - `V1__identity_baseline.sql`: bốn bảng, ràng buộc, index nêu trên (ĐỀ XUẤT tên file).

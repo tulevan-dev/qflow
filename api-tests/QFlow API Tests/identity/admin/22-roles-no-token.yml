@@ -1,0 +1,33 @@
+info:
+  name: "401 admin roles endpoint without token"
+  type: http
+  seq: 22
+
+http:
+  method: PUT
+  url: "{{identityBaseUrl}}/api/v1/admin/users/00000000-0000-0000-0000-000000000001/roles"
+  headers:
+    - name: Content-Type
+      value: "application/json"
+    - name: Accept
+      value: "application/json"
+  body:
+    type: json
+    data: |-
+      {
+        "roles": ["ADMIN"]
+      }
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        const body = res.getBody();
+        test('401 Unauthorized', () => expect(res.getStatus()).to.equal(401));
+        test('invalid-token problem with Bearer challenge', () => {
+          expect(body.type).to.equal('https://qflow.local/problems/invalid-token');
+          expect(res.getHeader('www-authenticate')).to.equal('Bearer');
+        });
+
+settings:
+  encodeUrl: true

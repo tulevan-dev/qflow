@@ -1,0 +1,71 @@
+info:
+  name: "403 attendee cannot change own status"
+  type: http
+  seq: 21
+
+http:
+  method: PATCH
+  url: "{{identityBaseUrl}}/api/v1/admin/users/{{targetUserId}}/status"
+  headers:
+    - name: Content-Type
+      value: "application/json"
+    - name: Accept
+      value: "application/json"
+    - name: Authorization
+      value: "Bearer {{attendeeToken}}"
+  body:
+    type: json
+    data: |-
+      {
+        "status": "LOCKED"
+      }
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const send = async (config) => {
+          try {
+            return await bru.sendRequest(config);
+          } catch (error) {
+            return error.response || { status: error.status, headers: {}, data: {} };
+          }
+        };
+
+        const unique = `${Date.now()}.${Math.floor(Math.random() * 1e9)}`;
+        const email = `qa.${unique}@example.com`;
+        const password = bru.getEnvVar('testPassword');
+
+        const registered = await send({
+          method: 'POST',
+          url: bru.interpolate('{{identityBaseUrl}}/api/v1/auth/register'),
+          headers: { 'Content-Type': 'application/json' },
+          data: { email, password }
+        });
+        bru.setVar('seedStatus', registered.status);
+        bru.setVar('targetUserId', registered.data?.id || '');
+
+        const loggedIn = await send({
+          method: 'POST',
+          url: bru.interpolate('{{identityBaseUrl}}/api/v1/auth/login'),
+          headers: { 'Content-Type': 'application/json' },
+          data: { email, password }
+        });
+        bru.setVar('loginStatus', loggedIn.status);
+        bru.setVar('attendeeToken', loggedIn.data?.accessToken || '');
+    - type: tests
+      code: |-
+        const body = res.getBody();
+        test('seed registration and login succeeded', () => {
+          expect(bru.getVar('seedStatus')).to.equal(201);
+          expect(bru.getVar('loginStatus')).to.equal(200);
+          expect(bru.getVar('attendeeToken')).to.be.a('string').and.not.empty;
+        });
+        test('403 Forbidden', () => expect(res.getStatus()).to.equal(403));
+        test('forbidden problem without WWW-Authenticate', () => {
+          expect(body.type).to.equal('https://qflow.local/problems/forbidden');
+          expect(res.getHeader('www-authenticate')).to.be.undefined;
+        });
+
+settings:
+  encodeUrl: true
