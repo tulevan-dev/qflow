@@ -25,6 +25,7 @@ import com.qflow.identity.domain.user.Email;
 import com.qflow.identity.domain.user.User;
 import com.qflow.identity.infrastructure.observability.IdentityCorrelationFilter;
 import com.qflow.identity.infrastructure.observability.RequestCorrelation;
+import com.qflow.identity.support.SecuredWebSlice;
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -39,6 +40,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 @WebMvcTest(AuthController.class)
+@SecuredWebSlice
 @Import({
     IdentityExceptionHandler.class,
     IdentityErrorController.class,

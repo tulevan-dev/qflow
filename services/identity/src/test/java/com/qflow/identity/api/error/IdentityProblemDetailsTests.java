@@ -1,6 +1,7 @@
 package com.qflow.identity.api.error;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -12,6 +13,7 @@ import com.qflow.identity.api.validation.ValidEmail;
 import com.qflow.identity.api.validation.ValidPassword;
 import com.qflow.identity.infrastructure.observability.IdentityCorrelationFilter;
 import com.qflow.identity.infrastructure.observability.RequestCorrelation;
+import com.qflow.identity.support.SecuredWebSlice;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -21,8 +23,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.converter.HttpMessageNotWritableException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -30,6 +34,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 @WebMvcTest(controllers = IdentityProblemDetailsTests.TestController.class)
+@SecuredWebSlice
 @Import({
     IdentityProblemDetailsTests.TestController.class,
     IdentityExceptionHandler.class,
@@ -53,6 +58,7 @@ class IdentityProblemDetailsTests {
         var result =
                 mockMvc.perform(
                                 post("/test/credentials")
+                                        .with(jwt())
                                         .header(HEADER, CORRELATION_ID)
                                         .contentType(MediaType.APPLICATION_JSON)
                                         .content(body))
@@ -79,6 +85,7 @@ class IdentityProblemDetailsTests {
     void returnsBadRequestProblemDetailsForMalformedJson() throws Exception {
         mockMvc.perform(
                         post("/test/credentials")
+                                .with(jwt())
                                 .header(HEADER, "invalid-uuid")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("{not-json"))
@@ -96,7 +103,7 @@ class IdentityProblemDetailsTests {
 
     @Test
     void mapsUniqueEmailConstraintViolationToConflictProblemDetails() throws Exception {
-        mockMvc.perform(get("/test/email-conflict").header(HEADER, CORRELATION_ID))
+        mockMvc.perform(get("/test/email-conflict").with(jwt()).header(HEADER, CORRELATION_ID))
                 .andExpect(status().isConflict())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(header().string(HEADER, CORRELATION_ID))
@@ -110,7 +117,7 @@ class IdentityProblemDetailsTests {
     @Test
     void masksUnexpectedServerErrorsSafely() throws Exception {
         var result =
-                mockMvc.perform(get("/test/unexpected").header(HEADER, CORRELATION_ID))
+                mockMvc.perform(get("/test/unexpected").with(jwt()).header(HEADER, CORRELATION_ID))
                         .andExpect(status().isInternalServerError())
                         .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
                         .andExpect(header().string(HEADER, CORRELATION_ID))
@@ -126,13 +133,30 @@ class IdentityProblemDetailsTests {
 
     @Test
     void keepsProblemContractWhenSpringSuppliesServerErrorBody() throws Exception {
-        mockMvc.perform(get("/test/not-writable").header(HEADER, CORRELATION_ID))
+        mockMvc.perform(get("/test/not-writable").with(jwt()).header(HEADER, CORRELATION_ID))
                 .andExpect(status().isInternalServerError())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(header().string(HEADER, CORRELATION_ID))
                 .andExpect(
                         jsonPath("$.type")
                                 .value("https://qflow.local/problems/internal-server-error"))
+                .andExpect(jsonPath("$.correlationId").value(CORRELATION_ID));
+    }
+
+    @Test
+    void mapsAccessDeniedExceptionToForbiddenProblemDetails() throws Exception {
+        mockMvc.perform(get("/test/denied").with(jwt()).header(HEADER, CORRELATION_ID))
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(header().string(HEADER, CORRELATION_ID))
+                .andExpect(header().doesNotExist(HttpHeaders.WWW_AUTHENTICATE))
+                .andExpect(jsonPath("$.type").value("https://qflow.local/problems/forbidden"))
+                .andExpect(jsonPath("$.title").value("Forbidden"))
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(
+                        jsonPath("$.detail")
+                                .value("You do not have permission to perform this operation."))
+                .andExpect(jsonPath("$.instance").value("/test/denied"))
                 .andExpect(jsonPath("$.correlationId").value(CORRELATION_ID));
     }
 
@@ -156,6 +180,11 @@ class IdentityProblemDetailsTests {
         @GetMapping("/test/unexpected")
         void unexpected() {
             throw new IllegalStateException("SELECT * FROM users");
+        }
+
+        @GetMapping("/test/denied")
+        void denied() {
+            throw new AccessDeniedException("Admin role required");
         }
     }
 
