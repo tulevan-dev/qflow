@@ -5,6 +5,9 @@ import com.qflow.identity.domain.exception.AccountUnavailableException;
 import com.qflow.identity.domain.exception.EmailAlreadyRegisteredException;
 import com.qflow.identity.domain.exception.InvalidCredentialsException;
 import com.qflow.identity.domain.exception.InvalidRefreshTokenException;
+import com.qflow.identity.domain.exception.LastActiveAdminException;
+import com.qflow.identity.domain.exception.OrganizerRoleChangeException;
+import com.qflow.identity.domain.exception.UserNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.ArrayList;
 import java.util.List;
@@ -32,6 +35,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 /**
@@ -92,6 +96,24 @@ public class IdentityExceptionHandler extends ResponseEntityExceptionHandler {
                 HttpStatus.FORBIDDEN,
                 "forbidden",
                 "You do not have permission to perform this operation.",
+                HttpHeaders.EMPTY,
+                ex,
+                request);
+    }
+
+    @ExceptionHandler(UserNotFoundException.class)
+    public ResponseEntity<Object> handleUserNotFound(UserNotFoundException ex, WebRequest request) {
+        return createProblem(
+                HttpStatus.NOT_FOUND, "not-found", ex.getMessage(), HttpHeaders.EMPTY, ex, request);
+    }
+
+    @ExceptionHandler({LastActiveAdminException.class, OrganizerRoleChangeException.class})
+    public ResponseEntity<Object> handleStateTransitionConflict(
+            RuntimeException ex, WebRequest request) {
+        return createProblem(
+                HttpStatus.CONFLICT,
+                "invalid-state-transition",
+                ex.getMessage(),
                 HttpHeaders.EMPTY,
                 ex,
                 request);
@@ -222,6 +244,16 @@ public class IdentityExceptionHandler extends ResponseEntityExceptionHandler {
             problem.setType(IdentityProblemDetails.problemUri("validation-error"));
             problem.setTitle("Validation failed");
             problem.setDetail("Request body is missing or malformed JSON.");
+            return;
+        }
+        if (ex instanceof MethodArgumentTypeMismatchException mismatch) {
+            String field = mismatch.getName() != null ? mismatch.getName() : "parameter";
+            problem.setType(IdentityProblemDetails.problemUri("validation-error"));
+            problem.setTitle("Validation failed");
+            problem.setDetail("Request contains invalid fields.");
+            problem.setProperty(
+                    "errors",
+                    List.of(new ValidationError(field, "typeMismatch", "Invalid value.")));
             return;
         }
         List<ValidationError> errors = extractValidationErrors(ex);
