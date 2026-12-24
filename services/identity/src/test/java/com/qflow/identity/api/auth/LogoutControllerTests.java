@@ -21,6 +21,7 @@ import com.qflow.identity.application.usecase.auth.RefreshTokenUseCase;
 import com.qflow.identity.application.usecase.auth.RegisterUserUseCase;
 import com.qflow.identity.infrastructure.observability.IdentityCorrelationFilter;
 import com.qflow.identity.infrastructure.observability.RequestCorrelation;
+import com.qflow.identity.support.SecuredWebSlice;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -36,6 +37,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 @WebMvcTest(AuthController.class)
+@SecuredWebSlice
 @Import({
     IdentityExceptionHandler.class,
     IdentityErrorController.class,

@@ -1,5 +1,6 @@
 package com.qflow.identity.domain.user;
 
+import com.qflow.identity.domain.exception.OrganizerRoleChangeException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
@@ -82,8 +83,60 @@ public final class User {
         return status == UserStatus.ACTIVE;
     }
 
+    public boolean isActiveAdmin() {
+        return isActive() && roles.contains(Role.ADMIN);
+    }
+
     public boolean canAuthenticate(Instant now) {
         return isActive() && !isTemporarilyLocked(now);
+    }
+
+    public User changeRoles(Set<Role> newRoles, Instant now) {
+        Objects.requireNonNull(newRoles, "roles must not be null");
+        Objects.requireNonNull(now, "now must not be null");
+        Set<Role> targetRoles = Set.copyOf(newRoles);
+        if (targetRoles.isEmpty()) {
+            throw new IllegalArgumentException("User must have at least one role");
+        }
+        if (roles.contains(Role.ORGANIZER) != targetRoles.contains(Role.ORGANIZER)) {
+            throw new OrganizerRoleChangeException();
+        }
+        if (roles.equals(targetRoles)) {
+            return this;
+        }
+        return new User(
+                id,
+                email,
+                passwordHash,
+                status,
+                targetRoles,
+                failedLoginCount,
+                lockedUntil,
+                createdAt,
+                now,
+                deletedAt);
+    }
+
+    public User changeStatus(UserStatus newStatus, Instant now) {
+        Objects.requireNonNull(newStatus, "status must not be null");
+        Objects.requireNonNull(now, "now must not be null");
+        if (newStatus == UserStatus.DELETED) {
+            throw new IllegalArgumentException("Status cannot be changed to DELETED");
+        }
+        if (status == newStatus) {
+            return this;
+        }
+        return new User(
+                id,
+                email,
+                passwordHash,
+                newStatus,
+                roles,
+                failedLoginCount,
+                lockedUntil,
+                createdAt,
+                now,
+                deletedAt);
     }
 
     public User recordFailedLogin(int maxFailedAttempts, Duration lockDuration, Instant now) {

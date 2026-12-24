@@ -1,0 +1,70 @@
+info:
+  name: "200 current user with bearer token"
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{identityBaseUrl}}/api/v1/users/me"
+  headers:
+    - name: Accept
+      value: "application/json"
+    - name: Authorization
+      value: "Bearer {{userToken}}"
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const send = async (config) => {
+          try {
+            return await bru.sendRequest(config);
+          } catch (error) {
+            return error.response || { status: error.status, headers: {}, data: {} };
+          }
+        };
+
+        const unique = `${Date.now()}.${Math.floor(Math.random() * 1e9)}`;
+        const email = `qa.${unique}@example.com`;
+        const password = bru.getEnvVar('testPassword');
+        bru.setVar('userEmail', email);
+
+        const registered = await send({
+          method: 'POST',
+          url: bru.interpolate('{{identityBaseUrl}}/api/v1/auth/register'),
+          headers: { 'Content-Type': 'application/json' },
+          data: { email, password }
+        });
+        bru.setVar('seedStatus', registered.status);
+        bru.setVar('userId', registered.data?.id || '');
+
+        const loggedIn = await send({
+          method: 'POST',
+          url: bru.interpolate('{{identityBaseUrl}}/api/v1/auth/login'),
+          headers: { 'Content-Type': 'application/json' },
+          data: { email, password }
+        });
+        bru.setVar('loginStatus', loggedIn.status);
+        bru.setVar('userToken', loggedIn.data?.accessToken || '');
+    - type: tests
+      code: |-
+        const body = res.getBody();
+        test('seed registration and login succeeded', () => {
+          expect(bru.getVar('seedStatus')).to.equal(201);
+          expect(bru.getVar('loginStatus')).to.equal(200);
+          expect(bru.getVar('userToken')).to.be.a('string').and.not.empty;
+        });
+        test('200 OK', () => expect(res.getStatus()).to.equal(200));
+        test('User body has exact four keys and expected values', () => {
+          expect(body).to.have.all.keys('id', 'email', 'roles', 'status');
+          expect(body.id).to.equal(bru.getVar('userId'));
+          expect(body.email).to.equal(bru.getVar('userEmail'));
+          expect(body.roles).to.deep.equal(['ATTENDEE']);
+          expect(body.status).to.equal('ACTIVE');
+        });
+        test('Response is not cacheable', () => {
+          expect(String(res.getHeader('cache-control') || '')).to.include('no-store');
+        });
+
+settings:
+  encodeUrl: true

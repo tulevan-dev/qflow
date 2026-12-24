@@ -1,5 +1,5 @@
 info:
-  name: "404 keeps an upper-case UUID correlation id"
+  name: "401 keeps an upper-case UUID correlation id"
   type: http
   seq: 2
 

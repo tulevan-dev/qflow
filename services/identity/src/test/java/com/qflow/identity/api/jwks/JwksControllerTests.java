@@ -15,6 +15,7 @@ import com.qflow.identity.application.port.JwksProvider;
 import com.qflow.identity.application.result.PublicRsaKey;
 import com.qflow.identity.infrastructure.observability.IdentityCorrelationFilter;
 import com.qflow.identity.infrastructure.observability.RequestCorrelation;
+import com.qflow.identity.support.SecuredWebSlice;
 import com.qflow.identity.support.TestRsaKeys;
 import java.security.interfaces.RSAPublicKey;
 import java.util.List;
@@ -28,6 +29,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(JwksController.class)
+@SecuredWebSlice
 @Import({
     IdentityExceptionHandler.class,
     IdentityErrorController.class,

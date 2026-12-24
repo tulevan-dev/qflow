@@ -1,9 +1,13 @@
 package com.qflow.identity.api.error;
 
 import com.qflow.identity.api.auth.RefreshTokenCookie;
+import com.qflow.identity.domain.exception.AccountUnavailableException;
 import com.qflow.identity.domain.exception.EmailAlreadyRegisteredException;
 import com.qflow.identity.domain.exception.InvalidCredentialsException;
 import com.qflow.identity.domain.exception.InvalidRefreshTokenException;
+import com.qflow.identity.domain.exception.LastActiveAdminException;
+import com.qflow.identity.domain.exception.OrganizerRoleChangeException;
+import com.qflow.identity.domain.exception.UserNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.ArrayList;
 import java.util.List;
@@ -17,6 +21,10 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
+import org.springframework.security.oauth2.jwt.JwtValidationException;
 import org.springframework.validation.FieldError;
 import org.springframework.validation.method.ParameterErrors;
 import org.springframework.web.ErrorResponse;
@@ -27,6 +35,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 /**
@@ -37,6 +46,78 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 public class IdentityExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final String EMAIL_UNIQUE_INDEX = "ux_users_email_lower";
+    private static final String TOKEN_EXPIRED_ERROR = "token_expired";
+
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<Object> handleAuthentication(
+            AuthenticationException ex, WebRequest request) {
+        HttpHeaders headers = new HttpHeaders();
+        if (isExpiredOnly(ex)) {
+            headers.set(HttpHeaders.WWW_AUTHENTICATE, "Bearer error=\"invalid_token\"");
+            return createProblem(
+                    HttpStatus.UNAUTHORIZED,
+                    "token-expired",
+                    "Access token has expired.",
+                    headers,
+                    ex,
+                    request);
+        }
+        String challenge =
+                ex instanceof OAuth2AuthenticationException
+                        ? "Bearer error=\"invalid_token\""
+                        : "Bearer";
+        headers.set(HttpHeaders.WWW_AUTHENTICATE, challenge);
+        return createProblem(
+                HttpStatus.UNAUTHORIZED,
+                "invalid-token",
+                "Access token is missing or invalid.",
+                headers,
+                ex,
+                request);
+    }
+
+    @ExceptionHandler(AccountUnavailableException.class)
+    public ResponseEntity<Object> handleAccountUnavailable(
+            AccountUnavailableException ex, WebRequest request) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.set(HttpHeaders.WWW_AUTHENTICATE, "Bearer error=\"invalid_token\"");
+        return createProblem(
+                HttpStatus.UNAUTHORIZED,
+                "invalid-token",
+                "Access token is missing or invalid.",
+                headers,
+                ex,
+                request);
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<Object> handleAccessDenied(AccessDeniedException ex, WebRequest request) {
+        return createProblem(
+                HttpStatus.FORBIDDEN,
+                "forbidden",
+                "You do not have permission to perform this operation.",
+                HttpHeaders.EMPTY,
+                ex,
+                request);
+    }
+
+    @ExceptionHandler(UserNotFoundException.class)
+    public ResponseEntity<Object> handleUserNotFound(UserNotFoundException ex, WebRequest request) {
+        return createProblem(
+                HttpStatus.NOT_FOUND, "not-found", ex.getMessage(), HttpHeaders.EMPTY, ex, request);
+    }
+
+    @ExceptionHandler({LastActiveAdminException.class, OrganizerRoleChangeException.class})
+    public ResponseEntity<Object> handleStateTransitionConflict(
+            RuntimeException ex, WebRequest request) {
+        return createProblem(
+                HttpStatus.CONFLICT,
+                "invalid-state-transition",
+                ex.getMessage(),
+                HttpHeaders.EMPTY,
+                ex,
+                request);
+    }
 
     @ExceptionHandler(EmailAlreadyRegisteredException.class)
     public ResponseEntity<Object> handleEmailAlreadyRegistered(
@@ -165,6 +246,16 @@ public class IdentityExceptionHandler extends ResponseEntityExceptionHandler {
             problem.setDetail("Request body is missing or malformed JSON.");
             return;
         }
+        if (ex instanceof MethodArgumentTypeMismatchException mismatch) {
+            String field = mismatch.getName() != null ? mismatch.getName() : "parameter";
+            problem.setType(IdentityProblemDetails.problemUri("validation-error"));
+            problem.setTitle("Validation failed");
+            problem.setDetail("Request contains invalid fields.");
+            problem.setProperty(
+                    "errors",
+                    List.of(new ValidationError(field, "typeMismatch", "Invalid value.")));
+            return;
+        }
         List<ValidationError> errors = extractValidationErrors(ex);
         if (errors == null) {
             return;
@@ -214,6 +305,21 @@ public class IdentityExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static String safeMessage(@Nullable String message) {
         return (message == null || message.isBlank()) ? "Invalid value." : message;
+    }
+
+    private static boolean isExpiredOnly(AuthenticationException ex) {
+        Throwable current = ex.getCause();
+        while (current != null) {
+            if (current instanceof JwtValidationException validation) {
+                var errors = validation.getErrors();
+                return !errors.isEmpty()
+                        && errors.stream()
+                                .allMatch(
+                                        error -> TOKEN_EXPIRED_ERROR.equals(error.getErrorCode()));
+            }
+            current = current.getCause();
+        }
+        return false;
     }
 
     private static boolean referencesConstraint(Throwable ex, String constraintName) {

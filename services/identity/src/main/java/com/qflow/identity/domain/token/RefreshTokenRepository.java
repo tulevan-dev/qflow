@@ -31,4 +31,7 @@ public interface RefreshTokenRepository {
 
     /** Revokes the family's tokens that are not yet revoked and returns how many changed. */
     int revokeActiveInFamily(UUID familyId, Instant now);
+
+    /** Revokes all active refresh tokens owned by the user and returns how many changed. */
+    int revokeActiveByUser(UUID userId, Instant now);
 }
