@@ -3,6 +3,7 @@ package com.qflow.identity.domain.user;
 import com.qflow.identity.domain.exception.OrganizerRoleChangeException;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.EnumSet;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -104,6 +105,26 @@ public final class User {
         if (roles.equals(targetRoles)) {
             return this;
         }
+        return new User(
+                id,
+                email,
+                passwordHash,
+                status,
+                targetRoles,
+                failedLoginCount,
+                lockedUntil,
+                createdAt,
+                now,
+                deletedAt);
+    }
+
+    public User grantOrganizer(Instant now) {
+        Objects.requireNonNull(now, "now must not be null");
+        if (roles.contains(Role.ORGANIZER)) {
+            return this;
+        }
+        Set<Role> targetRoles = EnumSet.copyOf(roles);
+        targetRoles.add(Role.ORGANIZER);
         return new User(
                 id,
                 email,

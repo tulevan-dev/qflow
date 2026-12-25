@@ -226,6 +226,47 @@ class UserTest {
     }
 
     @Test
+    void grantOrganizerAddsRoleAndKeepsOthers() {
+        Instant now = FIXED_CLOCK.instant();
+        Instant previousUpdate = now.minusSeconds(60);
+        Instant lockedUntil = now.plusSeconds(300);
+        User original =
+                new User(
+                        UUID.randomUUID(),
+                        Email.of("user@example.com"),
+                        "$2a$12$hash",
+                        UserStatus.ACTIVE,
+                        Set.of(Role.ATTENDEE, Role.MODERATOR),
+                        4,
+                        lockedUntil,
+                        previousUpdate,
+                        previousUpdate,
+                        null);
+
+        User granted = original.grantOrganizer(now);
+
+        assertThat(granted.getRoles())
+                .containsExactlyInAnyOrder(Role.ATTENDEE, Role.MODERATOR, Role.ORGANIZER);
+        assertThat(granted.getUpdatedAt()).isEqualTo(now);
+        assertThat(granted.getId()).isEqualTo(original.getId());
+        assertThat(granted.getEmail()).isEqualTo(original.getEmail());
+        assertThat(granted.getPasswordHash()).isEqualTo(original.getPasswordHash());
+        assertThat(granted.getStatus()).isEqualTo(original.getStatus());
+        assertThat(granted.getFailedLoginCount()).isEqualTo(4);
+        assertThat(granted.getLockedUntil()).isEqualTo(lockedUntil);
+        assertThat(granted.getCreatedAt()).isEqualTo(original.getCreatedAt());
+        assertThat(granted.getDeletedAt()).isEqualTo(original.getDeletedAt());
+    }
+
+    @Test
+    void grantOrganizerIsNoOpWhenPresent() {
+        Instant now = FIXED_CLOCK.instant();
+        User organizer = userWithRoles(UserStatus.ACTIVE, Set.of(Role.ATTENDEE, Role.ORGANIZER));
+
+        assertThat(organizer.grantOrganizer(now)).isSameAs(organizer);
+    }
+
+    @Test
     void isActiveAdminRequiresBothRoleAndStatus() {
         assertThat(userWithRoles(UserStatus.ACTIVE, Set.of(Role.ADMIN)).isActiveAdmin()).isTrue();
         assertThat(userWithRoles(UserStatus.LOCKED, Set.of(Role.ADMIN)).isActiveAdmin()).isFalse();
