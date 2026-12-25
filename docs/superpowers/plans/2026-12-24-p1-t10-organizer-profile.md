@@ -541,7 +541,7 @@ Bruno chưa có ca duyệt thành công vì chưa có cách tạo ADMIN ngoài S
 - [ ] **Step 2: Cập nhật tài liệu**
 
 - `openapi-phase1.yaml`, chỉ sửa mô tả, không đổi schema:
-  - `OrganizerProfileRequest.orgName` và `RejectOrganizerRequest.reason`: `Must contain a non-whitespace character. Surrounding whitespace is removed. NUL and unpaired surrogates are rejected.`
+  - `OrganizerProfileRequest.orgName` và `RejectOrganizerRequest.reason`: `Must contain at least one visible character (not only whitespace, control or format characters). Surrounding whitespace is removed. NUL and unpaired surrogates are rejected.`
   - `approveOrganizerProfile`: thêm `Returns 403 when the profile belongs to the caller.`
 - `03-data-api.md` mục 11.3, thay hàng "ADMIN approve organizer" và thêm hai hàng:
   - Nộp hồ sơ: khóa hàng `users` → INSERT, hoặc UPDATE hồ sơ `REJECTED` về `PENDING`; hai lần nộp cùng lúc chỉ tạo một hồ sơ.
