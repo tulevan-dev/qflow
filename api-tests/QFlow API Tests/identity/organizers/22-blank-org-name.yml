@@ -1,0 +1,71 @@
+info:
+  name: "400 blank organizer name"
+  type: http
+  seq: 22
+
+http:
+  method: POST
+  url: "{{identityBaseUrl}}/api/v1/organizers/profile"
+  headers:
+    - name: Content-Type
+      value: "application/json"
+    - name: Accept
+      value: "application/json"
+    - name: Authorization
+      value: "Bearer {{userToken}}"
+  body:
+    type: json
+    data: |-
+      {
+        "orgName": "   "
+      }
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const send = async (config) => {
+          try {
+            return await bru.sendRequest(config);
+          } catch (error) {
+            return error.response || { status: error.status, headers: {}, data: {} };
+          }
+        };
+
+        const unique = `${Date.now()}.${Math.floor(Math.random() * 1e9)}`;
+        const email = `qa.${unique}@example.com`;
+        const password = bru.getEnvVar('testPassword');
+
+        const registered = await send({
+          method: 'POST',
+          url: bru.interpolate('{{identityBaseUrl}}/api/v1/auth/register'),
+          headers: { 'Content-Type': 'application/json' },
+          data: { email, password }
+        });
+        bru.setVar('seedStatus', registered.status);
+
+        const loggedIn = await send({
+          method: 'POST',
+          url: bru.interpolate('{{identityBaseUrl}}/api/v1/auth/login'),
+          headers: { 'Content-Type': 'application/json' },
+          data: { email, password }
+        });
+        bru.setVar('loginStatus', loggedIn.status);
+        bru.setVar('userToken', loggedIn.data?.accessToken || '');
+    - type: tests
+      code: |-
+        const body = res.getBody();
+        test('seed registration and login succeeded', () => {
+          expect(bru.getVar('seedStatus')).to.equal(201);
+          expect(bru.getVar('loginStatus')).to.equal(200);
+          expect(bru.getVar('userToken')).to.be.a('string').and.not.empty;
+        });
+        test('400 Bad Request', () => expect(res.getStatus()).to.equal(400));
+        test('validation-error problem reports orgName field', () => {
+          expect(body.type).to.equal('https://qflow.local/problems/validation-error');
+          expect(body.errors).to.be.an('array').with.lengthOf(1);
+          expect(body.errors[0].field).to.equal('orgName');
+        });
+
+settings:
+  encodeUrl: true

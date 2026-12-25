@@ -16,7 +16,8 @@ Collection Bruno (định dạng OpenCollection YAML, Bruno CLI 4.4+) kiểm th�
 | `identity/refresh` | `POST /api/v1/auth/refresh`: xoay refresh token, phát hiện reuse, thu hồi cả family và xóa cookie khi 401. |
 | `identity/logout` | `POST /api/v1/auth/logout`: thu hồi family, idempotent 204, xóa cookie và chặn refresh sau logout. |
 | `identity/users` | `GET /api/v1/users/me`: tài khoản hiện tại với token hợp lệ, 401 khi thiếu token hoặc payload bị sửa. |
-| `identity/admin` | `PUT /api/v1/admin/users/{userId}/roles`, `PATCH /api/v1/admin/users/{userId}/status`: chặn ATTENDEE (403) và thiếu token (401). |
+| `identity/organizers` | `POST /api/v1/organizers/profile`, `GET /api/v1/organizers/profile/me`: nộp hồ sơ 201, đọc hồ sơ hiện tại 200, nộp trùng 409, chưa có hồ sơ 404, `orgName` rỗng 400 và thiếu token 401. |
+| `identity/admin` | `PUT /api/v1/admin/users/{userId}/roles`, `PATCH /api/v1/admin/users/{userId}/status`, `GET /api/v1/admin/organizers`, `POST /api/v1/admin/organizers/{userId}/approve`, `POST /api/v1/admin/organizers/{userId}/reject`: chặn ATTENDEE (403) và thiếu token (401). |
 
 Request cần tài khoản tự tạo email duy nhất (`qa.<timestamp>.<random>@example.com`), nên có thể chạy lặp lại và chạy riêng từng file (riêng `identity/refresh/23-rotated-token-after-reuse.yml` phụ thuộc `21-reused-token.yml` chạy trước trong cùng thư mục để lấy `rotatedToken`; `identity/logout/02-logout-again.yml` và `03-refresh-after-logout.yml` phụ thuộc `01-logout-success.yml` chạy trước trong cùng thư mục để lấy `loggedOutToken`). Test 409 và các test login/refresh/logout cần tài khoản tự đăng ký email trước bằng `bru.sendRequest`. Các request refresh và logout xóa cookie jar của Bruno trong `before-request` và gửi cookie thủ công qua header `Cookie` để kiểm soát chính xác giá trị cookie gửi lên (tránh cookie `Secure` từ request trước trong jar ghi đè hoặc bị bỏ qua qua `http://`).
 
@@ -44,7 +45,7 @@ Request cần tài khoản tự tạo email duy nhất (`qa.<timestamp>.<random>
    bru run -r identity --env local --exclude-tags planned
    ```
 
-   Request login thành công tự ghi `accessToken` trong phiên chạy Bruno. Các request trong `identity/users`, `identity/admin` và `identity/errors/unknown-path-authenticated.yml` tự đăng ký và đăng nhập trong `before-request` nên chạy độc lập được. Giữ cờ `--exclude-tags planned` cho các endpoint bổ sung ở các task sau.
+   Request login thành công tự ghi `accessToken` trong phiên chạy Bruno. Các request trong `identity/users`, `identity/organizers`, `identity/admin` và `identity/errors/unknown-path-authenticated.yml` tự đăng ký và đăng nhập trong `before-request` nên chạy độc lập được. Giữ cờ `--exclude-tags planned` cho các endpoint bổ sung ở các task sau.
 
 Thêm `--reporter-junit results.xml` hoặc `--reporter-html results.html` khi cần báo cáo dạng file.
 
@@ -54,5 +55,5 @@ Thêm `--reporter-junit results.xml` hoặc `--reporter-html results.html` khi c
 
 ## Lưu ý
 
-- Mỗi lần chạy tạo khoảng 23 tài khoản test trong `identity_db`, phần lớn có domain `example.com`.
+- Mỗi lần chạy tạo khoảng 31 tài khoản test trong `identity_db`, phần lớn có domain `example.com`.
 - Test 406 ghi nhận hành vi thực tế; mã này chưa được khai báo trong OpenAPI.

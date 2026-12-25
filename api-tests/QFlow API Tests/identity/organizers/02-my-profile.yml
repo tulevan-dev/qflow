@@ -1,0 +1,77 @@
+info:
+  name: "200 read own organizer profile"
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: "{{identityBaseUrl}}/api/v1/organizers/profile/me"
+  headers:
+    - name: Accept
+      value: "application/json"
+    - name: Authorization
+      value: "Bearer {{userToken}}"
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const send = async (config) => {
+          try {
+            return await bru.sendRequest(config);
+          } catch (error) {
+            return error.response || { status: error.status, headers: {}, data: {} };
+          }
+        };
+
+        const unique = `${Date.now()}.${Math.floor(Math.random() * 1e9)}`;
+        const email = `qa.${unique}@example.com`;
+        const password = bru.getEnvVar('testPassword');
+
+        const registered = await send({
+          method: 'POST',
+          url: bru.interpolate('{{identityBaseUrl}}/api/v1/auth/register'),
+          headers: { 'Content-Type': 'application/json' },
+          data: { email, password }
+        });
+        bru.setVar('seedStatus', registered.status);
+        bru.setVar('userId', registered.data?.id || '');
+
+        const loggedIn = await send({
+          method: 'POST',
+          url: bru.interpolate('{{identityBaseUrl}}/api/v1/auth/login'),
+          headers: { 'Content-Type': 'application/json' },
+          data: { email, password }
+        });
+        bru.setVar('loginStatus', loggedIn.status);
+        const token = loggedIn.data?.accessToken || '';
+        bru.setVar('userToken', token);
+
+        const submitted = await send({
+          method: 'POST',
+          url: bru.interpolate('{{identityBaseUrl}}/api/v1/organizers/profile'),
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          data: { orgName: 'QFlow Events' }
+        });
+        bru.setVar('submitStatus', submitted.status);
+    - type: tests
+      code: |-
+        const body = res.getBody();
+        test('seed registration, login, and submission succeeded', () => {
+          expect(bru.getVar('seedStatus')).to.equal(201);
+          expect(bru.getVar('loginStatus')).to.equal(200);
+          expect(bru.getVar('submitStatus')).to.equal(201);
+        });
+        test('200 OK', () => expect(res.getStatus()).to.equal(200));
+        test('Own organizer profile has exact three keys and PENDING status', () => {
+          expect(body).to.have.all.keys('userId', 'orgName', 'status');
+          expect(body.userId).to.equal(bru.getVar('userId'));
+          expect(body.orgName).to.equal('QFlow Events');
+          expect(body.status).to.equal('PENDING');
+        });
+
+settings:
+  encodeUrl: true

@@ -248,7 +248,7 @@ paths:
     post:
       operationId: approveOrganizerProfile
       summary: Approve an organizer profile
-      description: Requires ADMIN. Approves a PENDING profile for another account and grants ORGANIZER atomically.
+      description: Requires ADMIN. Approves a PENDING profile for another account and grants ORGANIZER atomically. Returns 403 when the profile belongs to the caller.
       parameters:
         - $ref: '#/components/parameters/CorrelationId'
         - $ref: '#/components/parameters/UserId'
