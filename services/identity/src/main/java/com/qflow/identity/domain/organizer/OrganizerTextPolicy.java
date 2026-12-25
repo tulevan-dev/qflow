@@ -29,7 +29,14 @@ public final class OrganizerTextPolicy {
         } catch (CharacterCodingException ex) {
             return false;
         }
-        return value.codePoints()
-                .anyMatch(cp -> !Character.isWhitespace(cp) && !Character.isSpaceChar(cp));
+        return value.codePoints().anyMatch(OrganizerTextPolicy::isVisible);
+    }
+
+    private static boolean isVisible(int codePoint) {
+        int type = Character.getType(codePoint);
+        return !Character.isWhitespace(codePoint)
+                && !Character.isSpaceChar(codePoint)
+                && type != Character.CONTROL
+                && type != Character.FORMAT;
     }
 }

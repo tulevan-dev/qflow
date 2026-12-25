@@ -34,6 +34,18 @@ class OrganizerTextPolicyTest {
         assertThat(OrganizerTextPolicy.isValid(value, MAX)).isFalse();
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"\u200B", "\u2060\uFEFF", "\u0001", " \u200B\u00A0"})
+    void rejectsTextWithoutVisibleCharacters(String value) {
+        assertThat(OrganizerTextPolicy.isValid(value, MAX)).isFalse();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"\uD83D\uDC69\u200D\uD83D\uDCBB", "QFlow\u200B", "Line 1\nLine 2"})
+    void acceptsInvisibleCharactersAlongsideVisibleOnes(String value) {
+        assertThat(OrganizerTextPolicy.isValid(value, MAX)).isTrue();
+    }
+
     private static String[] tooLongValues() {
         return new String[] {"a".repeat(MAX + 1), "😀".repeat(MAX + 1)};
     }
