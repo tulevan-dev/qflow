@@ -248,7 +248,7 @@ paths:
     post:
       operationId: approveOrganizerProfile
       summary: Approve an organizer profile
-      description: Requires ADMIN. Approves a PENDING profile for another account and grants ORGANIZER atomically.
+      description: Requires ADMIN. Approves a PENDING profile for another account and grants ORGANIZER atomically. Returns 403 when the profile belongs to the caller.
       parameters:
         - $ref: '#/components/parameters/CorrelationId'
         - $ref: '#/components/parameters/UserId'
@@ -575,7 +575,7 @@ components:
           type: string
           minLength: 1
           maxLength: 120
-          description: Must contain a non-whitespace character.
+          description: Must contain at least one visible character. Whitespace, control characters, format characters, combining marks and blank fillers alone are not enough. Surrounding whitespace, including no-break spaces, is removed. NUL and unpaired surrogates are rejected. Control characters, line breaks and bidirectional embedding, override or isolate characters inside the name are rejected.
     OrganizerProfile:
       type: object
       required: [userId, orgName, status]
@@ -623,7 +623,7 @@ components:
           type: string
           minLength: 1
           maxLength: 500
-          description: Must contain a non-whitespace character.
+          description: Must contain at least one visible character. Whitespace, control characters, format characters, combining marks and blank fillers alone are not enough. Surrounding whitespace, including no-break spaces, is removed. NUL and unpaired surrogates are rejected.
     RolesRequest:
       type: object
       required: [roles]

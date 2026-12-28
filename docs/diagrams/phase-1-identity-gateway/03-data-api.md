@@ -76,7 +76,9 @@ erDiagram
 | Refresh | Khóa hàng user → UPDATE revoke có điều kiện → INSERT token mới → ghi `replaced_by` | Một lần xoay cho mỗi token, liên kết chỉ đến bản ghi đã tồn tại |
 | Reuse detected | UPDATE revoke cả family | |
 | Logout | UPDATE revoke family | idempotent |
-| ADMIN approve organizer | UPDATE `organizer_profiles` + INSERT `user_roles ORGANIZER` | hồ sơ và role luôn khớp nhau |
+| Nộp hồ sơ organizer | Khóa hàng `users` → INSERT `organizer_profiles`, hoặc UPDATE hồ sơ `REJECTED` về `PENDING` | hai lần nộp cùng lúc chỉ tạo một hồ sơ |
+| ADMIN approve organizer | `pg_advisory_xact_lock` → khóa hàng `users` → UPDATE `organizer_profiles` + INSERT `user_roles ORGANIZER` | hồ sơ và role luôn khớp nhau, duyệt chéo không deadlock |
+| ADMIN reject organizer | Khóa hàng `users` → UPDATE `organizer_profiles` kèm lý do | |
 | ADMIN đổi role | `pg_advisory_xact_lock` → khóa hàng `users` → kiểm còn ADMIN `ACTIVE` khác → thay đổi `user_roles` | ngăn hai ADMIN hạ quyền nhau cùng lúc làm hệ thống hết ADMIN `ACTIVE` |
 | ADMIN khóa user | `pg_advisory_xact_lock` → khóa hàng `users` → kiểm còn ADMIN `ACTIVE` khác → đổi `status` + thu hồi mọi `refresh_tokens` đang hoạt động | bảo toàn bất biến ADMIN `ACTIVE` và không để phiên cũ sống lại khi mở khóa |
 

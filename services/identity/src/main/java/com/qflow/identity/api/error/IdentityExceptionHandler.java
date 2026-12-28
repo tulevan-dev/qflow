@@ -6,7 +6,10 @@ import com.qflow.identity.domain.exception.EmailAlreadyRegisteredException;
 import com.qflow.identity.domain.exception.InvalidCredentialsException;
 import com.qflow.identity.domain.exception.InvalidRefreshTokenException;
 import com.qflow.identity.domain.exception.LastActiveAdminException;
+import com.qflow.identity.domain.exception.OrganizerProfileNotFoundException;
+import com.qflow.identity.domain.exception.OrganizerProfileStateException;
 import com.qflow.identity.domain.exception.OrganizerRoleChangeException;
+import com.qflow.identity.domain.exception.OrganizerSelfApprovalException;
 import com.qflow.identity.domain.exception.UserNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.ArrayList;
@@ -101,13 +104,24 @@ public class IdentityExceptionHandler extends ResponseEntityExceptionHandler {
                 request);
     }
 
-    @ExceptionHandler(UserNotFoundException.class)
-    public ResponseEntity<Object> handleUserNotFound(UserNotFoundException ex, WebRequest request) {
+    @ExceptionHandler(OrganizerSelfApprovalException.class)
+    public ResponseEntity<Object> handleOrganizerSelfApproval(
+            OrganizerSelfApprovalException ex, WebRequest request) {
+        return createProblem(
+                HttpStatus.FORBIDDEN, "forbidden", ex.getMessage(), HttpHeaders.EMPTY, ex, request);
+    }
+
+    @ExceptionHandler({UserNotFoundException.class, OrganizerProfileNotFoundException.class})
+    public ResponseEntity<Object> handleNotFound(RuntimeException ex, WebRequest request) {
         return createProblem(
                 HttpStatus.NOT_FOUND, "not-found", ex.getMessage(), HttpHeaders.EMPTY, ex, request);
     }
 
-    @ExceptionHandler({LastActiveAdminException.class, OrganizerRoleChangeException.class})
+    @ExceptionHandler({
+        LastActiveAdminException.class,
+        OrganizerRoleChangeException.class,
+        OrganizerProfileStateException.class
+    })
     public ResponseEntity<Object> handleStateTransitionConflict(
             RuntimeException ex, WebRequest request) {
         return createProblem(
