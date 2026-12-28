@@ -11,6 +11,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -66,6 +70,39 @@ class JwksCacheTest {
         assertThat(fetches.get()).isEqualTo(1);
 
         clock.advance(Duration.ofMinutes(4).plusSeconds(59));
+        StepVerifier.create(cache.find(KEY_1.getKeyID())).expectNext(KEY_1).verifyComplete();
+        assertThat(fetches.get()).isEqualTo(1);
+
+        clock.advance(Duration.ofSeconds(1));
+        StepVerifier.create(cache.find(KEY_1.getKeyID())).expectNext(KEY_1).verifyComplete();
+        assertThat(fetches.get()).isEqualTo(2);
+    }
+
+    @Test
+    void ttlCountsFromFetchStart() {
+        var clock = new MutableClock(START);
+        var fetches = new AtomicInteger();
+        Sinks.One<Map<String, RSAKey>> sink = Sinks.one();
+        var cache =
+                new JwksCache(
+                        () -> {
+                            fetches.incrementAndGet();
+                            return sink.asMono();
+                        },
+                        clock,
+                        TTL,
+                        REFETCH_INTERVAL);
+        Duration fetchDuration = Duration.ofSeconds(10);
+
+        StepVerifier.create(cache.find(KEY_1.getKeyID()))
+                .then(() -> {
+                    clock.advance(fetchDuration);
+                    sink.tryEmitValue(Map.of(KEY_1.getKeyID(), KEY_1)).orThrow();
+                })
+                .expectNext(KEY_1)
+                .verifyComplete();
+
+        clock.advance(TTL.minus(fetchDuration).minusSeconds(1));
         StepVerifier.create(cache.find(KEY_1.getKeyID())).expectNext(KEY_1).verifyComplete();
         assertThat(fetches.get()).isEqualTo(1);
 
@@ -268,6 +305,51 @@ class JwksCacheTest {
             assertThat(lookup.get(2, TimeUnit.SECONDS)).isEqualTo(KEY_1);
         }
         assertThat(fetches.get()).isEqualTo(1);
+    }
+
+    @Test
+    void lookupsFromManyThreadsShareOneFetch() throws Exception {
+        int threads = 16;
+        int rounds = 500;
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        try {
+            for (int round = 0; round < rounds; round++) {
+                var fetches = new AtomicInteger();
+                Sinks.One<Map<String, RSAKey>> sink = Sinks.one();
+                var cache =
+                        new JwksCache(
+                                () -> {
+                                    fetches.incrementAndGet();
+                                    return sink.asMono();
+                                },
+                                new MutableClock(START),
+                                TTL,
+                                REFETCH_INTERVAL);
+                var barrier = new CyclicBarrier(threads);
+
+                List<Future<CompletableFuture<RSAKey>>> started = new ArrayList<>(threads);
+                for (int i = 0; i < threads; i++) {
+                    started.add(
+                            pool.submit(() -> {
+                                barrier.await(5, TimeUnit.SECONDS);
+                                return cache.find(KEY_1.getKeyID()).toFuture();
+                            }));
+                }
+                List<CompletableFuture<RSAKey>> lookups = new ArrayList<>(threads);
+                for (Future<CompletableFuture<RSAKey>> lookup : started) {
+                    lookups.add(lookup.get(5, TimeUnit.SECONDS));
+                }
+                // The source has not answered yet, so every lookup must be waiting on one fetch.
+                assertThat(fetches.get()).as("fetches in round %d", round).isEqualTo(1);
+
+                sink.tryEmitValue(Map.of(KEY_1.getKeyID(), KEY_1)).orThrow();
+                for (CompletableFuture<RSAKey> lookup : lookups) {
+                    assertThat(lookup.get(5, TimeUnit.SECONDS)).isEqualTo(KEY_1);
+                }
+            }
+        } finally {
+            pool.shutdownNow();
+        }
     }
 
     @Test
