@@ -35,7 +35,19 @@ class OrganizerTextPolicyTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"\u200B", "\u2060\uFEFF", "\u0001", " \u200B\u00A0"})
+    @ValueSource(
+            strings = {
+                "\u200B",
+                "\u2060\uFEFF",
+                "\u0001",
+                " \u200B\u00A0",
+                "\u115F\u1160",
+                "\u3164",
+                "\uFFA0",
+                "\u2800",
+                "\uFE0F",
+                "\u0301"
+            })
     void rejectsTextWithoutVisibleCharacters(String value) {
         assertThat(OrganizerTextPolicy.isValid(value, MAX)).isFalse();
     }

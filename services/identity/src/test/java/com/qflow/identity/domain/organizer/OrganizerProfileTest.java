@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class OrganizerProfileTest {
 
@@ -30,6 +31,62 @@ class OrganizerProfileTest {
         assertThat(profile.getVerifiedAt()).isNull();
         assertThat(profile.getRejectionReason()).isNull();
         assertThat(profile.toString()).doesNotContain("QFlow Events");
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "\u00A0QFlow Events\u00A0",
+                " \u00A0 \u202FQFlow Events\u2007\t",
+                "\r\nQFlow Events\n",
+                "\u2028QFlow Events\u3000"
+            })
+    void stripsUnicodeSpacesAroundText(String text) {
+        OrganizerProfile submitted = OrganizerProfile.submit(USER, text);
+        OrganizerProfile rejected = submitted.reject(text);
+
+        assertThat(submitted.getOrgName()).isEqualTo("QFlow Events");
+        assertThat(rejected.getRejectionReason()).isEqualTo("QFlow Events");
+        assertThat(rejected.resubmit(text).getOrgName()).isEqualTo("QFlow Events");
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "A\nB",
+                "A\tB",
+                "A\u0085B",
+                "A\u2028B",
+                "A\u2029B",
+                "A\u202AB",
+                "A\u202EB",
+                "A\u2066B",
+                "A\u2069B",
+                "\u202EQFlow"
+            })
+    void orgNameRejectsControlsLineBreaksAndDirectionOverrides(String orgName) {
+        OrganizerProfile rejected = OrganizerProfile.submit(USER, "QFlow").reject("Reason");
+
+        assertThatThrownBy(() -> OrganizerProfile.submit(USER, orgName))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("orgName is invalid");
+        assertThatThrownBy(() -> rejected.resubmit(orgName))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("orgName is invalid");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"\uD83D\uDC69\u200D\uD83D\uDCBB Dev", "\u05D0\u200FB", "Cafe\u0301"})
+    void orgNameKeepsLegitimateFormatAndCombiningCharacters(String orgName) {
+        assertThat(OrganizerProfile.submit(USER, orgName).getOrgName()).isEqualTo(orgName);
+    }
+
+    @Test
+    void rejectionReasonMayContainLineBreaks() {
+        OrganizerProfile rejected =
+                OrganizerProfile.submit(USER, "QFlow").reject("Missing:\n- License");
+
+        assertThat(rejected.getRejectionReason()).isEqualTo("Missing:\n- License");
     }
 
     @Test

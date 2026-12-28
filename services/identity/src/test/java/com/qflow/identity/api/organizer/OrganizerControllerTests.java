@@ -144,7 +144,10 @@ class OrganizerControllerTests {
                 "{\"orgName\":\"   \"}",
                 "{\"orgName\":\"\\u00A0\"}",
                 "{\"orgName\":\"" + "a".repeat(121) + "\"}",
-                "{\"orgName\":\"a\\u0000b\"}");
+                "{\"orgName\":\"a\\u0000b\"}",
+                "{\"orgName\":\"\\u3164\"}",
+                "{\"orgName\":\"A\\nB\"}",
+                "{\"orgName\":\"A\\u202EB\"}");
     }
 
     @Test

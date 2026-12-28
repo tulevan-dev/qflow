@@ -34,7 +34,7 @@ public final class OrganizerProfile {
             Instant verifiedAt,
             String rejectionReason) {
         this.userId = Objects.requireNonNull(userId, "userId must not be null");
-        if (!OrganizerTextPolicy.isValid(orgName, OrganizerTextPolicy.ORG_NAME_MAX_CODE_POINTS)) {
+        if (!OrganizerTextPolicy.isValidOrgName(orgName)) {
             throw new IllegalArgumentException("orgName is invalid");
         }
         this.orgName = orgName;
@@ -47,12 +47,7 @@ public final class OrganizerProfile {
 
     public static OrganizerProfile submit(UUID userId, String orgName) {
         return new OrganizerProfile(
-                userId,
-                normalizeText(orgName, OrganizerTextPolicy.ORG_NAME_MAX_CODE_POINTS, "orgName"),
-                OrganizerStatus.PENDING,
-                null,
-                null,
-                null);
+                userId, normalizeOrgName(orgName), OrganizerStatus.PENDING, null, null, null);
     }
 
     public OrganizerProfile resubmit(String orgName) {
@@ -60,12 +55,7 @@ public final class OrganizerProfile {
             throw new OrganizerProfileStateException(ALREADY_OPEN_MESSAGE);
         }
         return new OrganizerProfile(
-                userId,
-                normalizeText(orgName, OrganizerTextPolicy.ORG_NAME_MAX_CODE_POINTS, "orgName"),
-                OrganizerStatus.PENDING,
-                null,
-                null,
-                null);
+                userId, normalizeOrgName(orgName), OrganizerStatus.PENDING, null, null, null);
     }
 
     public OrganizerProfile approve(UUID adminId, Instant now) {
@@ -85,19 +75,21 @@ public final class OrganizerProfile {
             throw new OrganizerProfileStateException(NOT_PENDING_MESSAGE);
         }
         return new OrganizerProfile(
-                userId,
-                orgName,
-                OrganizerStatus.REJECTED,
-                null,
-                null,
-                normalizeText(reason, OrganizerTextPolicy.REASON_MAX_CODE_POINTS, "reason"));
+                userId, orgName, OrganizerStatus.REJECTED, null, null, normalizeReason(reason));
     }
 
-    private static String normalizeText(String value, int maxCodePoints, String fieldName) {
-        if (!OrganizerTextPolicy.isValid(value, maxCodePoints)) {
-            throw new IllegalArgumentException(fieldName + " is invalid");
+    private static String normalizeOrgName(String orgName) {
+        if (!OrganizerTextPolicy.isValidOrgName(orgName)) {
+            throw new IllegalArgumentException("orgName is invalid");
         }
-        return value.strip();
+        return OrganizerTextPolicy.strip(orgName);
+    }
+
+    private static String normalizeReason(String reason) {
+        if (!OrganizerTextPolicy.isValid(reason, OrganizerTextPolicy.REASON_MAX_CODE_POINTS)) {
+            throw new IllegalArgumentException("reason is invalid");
+        }
+        return OrganizerTextPolicy.strip(reason);
     }
 
     private static void validateStatusFields(
