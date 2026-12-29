@@ -34,12 +34,12 @@ import reactor.core.publisher.Mono;
 
 @Component
 @Order(-2)
-public class GatewayProblemHandler implements ErrorWebExceptionHandler, ServerResponse.Context {
-    private static final Logger log = LoggerFactory.getLogger(GatewayProblemHandler.class);
+public class GatewayExceptionHandler implements ErrorWebExceptionHandler, ServerResponse.Context {
+    private static final Logger log = LoggerFactory.getLogger(GatewayExceptionHandler.class);
 
     private final ServerCodecConfigurer codecs;
 
-    public GatewayProblemHandler(ServerCodecConfigurer codecs) {
+    public GatewayExceptionHandler(ServerCodecConfigurer codecs) {
         this.codecs = codecs;
     }
 
