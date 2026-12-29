@@ -13,9 +13,9 @@ import reactor.core.publisher.Mono;
 
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
-public class CorrelationFilter implements WebFilter {
+public class GatewayCorrelationFilter implements WebFilter {
 
-    private static final Logger log = LoggerFactory.getLogger(CorrelationFilter.class);
+    private static final Logger log = LoggerFactory.getLogger(GatewayCorrelationFilter.class);
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
