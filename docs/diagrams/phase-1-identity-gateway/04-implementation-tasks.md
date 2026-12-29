@@ -276,7 +276,7 @@ flowchart TB
 - **Mục tiêu:** Gateway từ chối request không hợp lệ trước khi tới service.
 - **Kiến thức cần hiểu:** Spring Cloud Gateway filter, JWKS cache, RS256, route config.
 - **Input / Output:** Input: T05. Output: filter verify JWT, bảng route công khai, quy tắc role thô.
-- **File/module dự kiến (đề xuất):** `services/gateway: config/Routes, filter/JwtAuthFilter, config/JwksClient`
+- **File/module dự kiến (đề xuất):** `services/gateway: security/{JwksCache,JwksClient,JwtVerifier}, config/{JwtConfig,SecurityConfig}, error/GatewaySecurityErrorHandler`
 - **Dependency:** T05
 - **Các bước:**
   1. Lấy JWKS từ identity, cache theo TTL, refetch có giới hạn khi `kid` lạ

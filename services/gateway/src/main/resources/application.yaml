@@ -15,7 +15,7 @@ spring:
                 - Path=/hello
   webflux:
     problemdetails:
-      # GatewayProblemHandler renders routing errors with the QFlow contract.
+      # GatewayExceptionHandler renders routing errors with the QFlow contract.
       enabled: false
   output:
     ansi:

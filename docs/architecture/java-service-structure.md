@@ -4,7 +4,7 @@
 
 Lý do chọn cấu trúc này nằm ở [ADR-023](../decisions/ADR-023-java-service-structure.md). Code có trước chuẩn áp dụng theo [mục 6](#6-chuyển-tiếp-cho-code-có-trước-chuẩn).
 
-> **Ngoại lệ ở biên:** `services/gateway` (Spring Cloud Gateway WebFlux, không có domain và database) giữ cấu trúc nhẹ gồm `routing/`, `filter/`, `error/`, `observability/`, `config/`.
+> **Ngoại lệ ở biên:** `services/gateway` (Spring Cloud Gateway WebFlux, không có domain và database) giữ cấu trúc nhẹ gồm `routing/`, `filter/`, `security/`, `error/`, `observability/`, `config/` theo [mục 7](#7-cấu-trúc-gateway).
 
 ## 1. Cây thư mục chuẩn (4 tầng + subpackage)
 
@@ -70,7 +70,7 @@ config ──▶ nối bean và bind properties giữa các tầng (không chứ
 - **`infrastructure/` cài đặt port**: Triển khai interface trong `domain/<aggregate>/*Repository` và `application/port/*`. Cấm import `api.*`.
 - **Mức truy cập (visibility)**: Mặc định để **package-private** cho `*Tx`, record giao tiếp nội bộ giữa `*UseCase` và `*Tx`, factory/helper nội bộ của `*Entity` và lớp test JUnit. Chỉ để `public` những gì thực sự là hợp đồng xuyên package.
 
-**Kiểm tra tự động:** `ArchitectureTest` ở package gốc trong `src/test/java` dùng ArchUnit để chặn vi phạm chiều phụ thuộc khi chạy `mvnw verify`. Mẫu nằm ở [Identity](../../services/identity/src/test/java/com/qflow/identity/ArchitectureTest.java). Service mới thêm test này từ PR đầu tiên. Khi đổi rule ở mục này, sửa test trong cùng PR.
+**Kiểm tra tự động:** `ArchitectureTest` ở package gốc trong `src/test/java` dùng ArchUnit để chặn vi phạm chiều phụ thuộc khi chạy `mvnw verify`. Mẫu nằm ở [Identity](../../services/identity/src/test/java/com/qflow/identity/ArchitectureTest.java). Service mới thêm test này từ PR đầu tiên. Gateway có `ArchitectureTest` riêng theo [mục 7](#7-cấu-trúc-gateway). Khi đổi rule ở mục này, sửa test trong cùng PR.
 
 ## 3. Quy ước đặt tên bắt buộc
 
@@ -128,6 +128,7 @@ Ví dụ đọc luồng Refresh trong `services/identity`:
 | Service mới từ Phase 2 | Toàn bộ chuẩn ngay từ PR đầu tiên |
 | `identity` | Đã áp dụng toàn bộ chuẩn (subpackage, tên, mức truy cập và chiều phụ thuộc đều được kiểm bằng `ArchitectureTest`) |
 | `hello` | Giữ cấu trúc hiện có cho đến khi có PR `refactor(hello)` riêng |
+| `gateway` | Đã áp dụng [mục 7](#7-cấu-trúc-gateway), kiểm bằng `ArchitectureTest` |
 
 Trong thời gian một service cũ chưa chạy PR refactor:
 
@@ -135,3 +136,20 @@ Trong thời gian một service cũ chưa chạy PR refactor:
 - Chiều phụ thuộc ở mục 2 vẫn bắt buộc. Các quy tắc về subpackage, tên và mức `package-private` áp dụng khi PR refactor của service đó được merge.
 - Khi review, không báo lỗi các điểm chưa áp dụng ở trên.
 - PR refactor chỉ di chuyển, đổi tên và chỉnh mức truy cập, không đổi hành vi hay hợp đồng HTTP. PR này bổ sung vào `ArchitectureTest` các rule về subpackage, tên và mức truy cập. Sau khi merge, cập nhật bảng trên.
+
+## 7. Cấu trúc Gateway
+
+`services/gateway` nằm ở biên, không có domain, use case hay database, nên không dùng bốn tầng ở mục 1. Lớp trong `com.qflow.gateway` nằm ở một trong sáu package sau, trừ `GatewayApplication`. Chỉ tạo package khi có lớp thuộc về nó.
+
+| Package | Chứa | Được phụ thuộc vào package Gateway khác |
+| --- | --- | --- |
+| `routing/` | Route hoặc predicate viết bằng Java. Route hiện khai báo ở `application.yaml` nên chưa có lớp main; test route đặt ở đây | Mọi package |
+| `filter/` | `GlobalFilter`, `GatewayFilter`, `WebFilter` sửa request hoặc response. Tên `*Filter` | `security`, `observability`, `config` |
+| `security/` | Lấy khóa và verify token | `observability`, `config` |
+| `error/` | Dựng Problem Details. Handler tên `Gateway*Handler` | `security`, `observability` |
+| `observability/` | Correlation ID, log request. `WebFilter` tên `Gateway*Filter` | Không |
+| `config/` | `*Config`, `*Properties` | Mọi package |
+
+- `config` và `security` được phụ thuộc hai chiều: lớp verify token đọc `*Properties`, còn `*Config` tạo bean cho lớp đó.
+- Filter báo lỗi bằng `Mono.error(...)`, không gọi thẳng lớp trong `error/`.
+- Quy tắc đặt tên và mirror test ở mục 3 vẫn áp dụng cho các vai trò có trong Gateway.
